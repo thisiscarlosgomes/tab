@@ -1,3 +1,4 @@
+import { relevantOlderMessages } from "./history-evidence";
 import { personalActionReply } from "./personal-actions";
 import { resolveSlot } from "../plans/time";
 import { isLocalRoomReply } from "./balance-reply";
@@ -752,6 +753,7 @@ export class DinnerAgentService {
     let routingConversation: AgentContext["conversation"] | undefined;
     let request: AgentContext["request"];
     let historyCoverage: AgentContext["historyCoverage"];
+    let olderEvidence: AgentContext["olderEvidence"];
     let smartParticipants: string[] | null = null;
     let smartFollowup = false;
     let smartBillContext: string | undefined;
@@ -855,6 +857,7 @@ export class DinnerAgentService {
       );
       const available = room.messages.filter((m) => m.seq <= (request!.sequence ?? source.seq));
       const visible = available.slice(-25);
+      olderEvidence = relevantOlderMessages(available.map(m => ({text:m.text,role:m.kind === "tab" ? "assistant" : `member:${m.authorId}`,seq:m.seq})), source.text);
       historyCoverage = {
         totalMessages: available.length,
         visibleMessages: visible.length,
@@ -914,6 +917,7 @@ export class DinnerAgentService {
       if (existing) return { status: "complete", text: existing.text };
       const available = session.messages.slice(0, session.messages.indexOf(source) + 1);
       const visible = available.slice(-25);
+      olderEvidence = relevantOlderMessages(available.map((m,index) => ({text:m.text,role:m.role,seq:index + 1})), source.text);
       historyCoverage = { totalMessages: available.length, visibleMessages: visible.length,
         oldestVisibleSeq: available.length - visible.length + 1, sourceSeq: available.length };
       conversation = visible.map((m) => ({ role: m.role, content: m.text }));
@@ -1159,6 +1163,7 @@ export class DinnerAgentService {
         } : undefined,
         missingBillDetails: missingBillFields?.map(field => ({ total: "the total amount in USD", payer: "who paid", participants: "who is sharing the bill", split: "how to split it (equally or custom shares)" })[field]),
         historyCoverage,
+        olderEvidence,
         searchPersonalHistory: scope.kind === "personal" ? async (input) => {
           await active();
           const parsed = z.object({ query: z.string().max(200), beforeSeq: z.number().int().positive().nullable(), limit: z.number().int().min(1).max(20).nullable() }).strict().parse(input);

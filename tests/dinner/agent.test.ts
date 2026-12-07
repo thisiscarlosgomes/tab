@@ -2298,6 +2298,8 @@ test("private history search is owner-scoped, request-bounded, paginated and inv
   const service = agent(async context => {
     assert.ok(context.searchPersonalHistory);
     assert.equal(context.searchRoomHistory,undefined);
+    assert.ok(context.olderEvidence?.some(m=>m.text === "Archive: own old reference"));
+    assert.ok(context.olderEvidence?.every(m=>!m.text.includes("other user secret") && !m.text.includes("future update")));
     const found = await context.searchPersonalHistory!({query:"archive",beforeSeq:null,limit:null});
     assert.deepEqual(found.messages.map(m=>m.text),['Archive: own old reference']);
     const first = await context.searchPersonalHistory!({query:"",beforeSeq:null,limit:2});

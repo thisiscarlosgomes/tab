@@ -17,6 +17,7 @@ export type AgentContext = {
   requester?: { userId: string; name: string };
   scope: AgentScope;
   conversation: { role: "user" | "assistant"; content: string }[];
+  olderEvidence?: {text:string; role:string; seq:number; truncated:boolean}[];
   historyCoverage?: {
     totalMessages: number;
     visibleMessages: number;
