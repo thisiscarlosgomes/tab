@@ -1,6 +1,5 @@
-import { isAddress } from "viem";
+import type { Db } from "mongodb";
 import clientPromise from "@/lib/mongodb";
-import { getPrivyServerClient } from "@/lib/privy-server";
 
 type TwitterOAuthTokensInput = {
   provider: string;
@@ -114,17 +113,30 @@ function normalizeTwitterUsername(username: string) {
   return username.trim().replace(/^@+/, "").toLowerCase();
 }
 
-function normalizeAddress(address?: string | null) {
-  return address ? address.toLowerCase() : null;
-}
-
 function getXAppBearerToken() {
   return process.env.X_BEARER_TOKEN?.trim() || null;
+}
+
+const twitterIndexes = new WeakMap<Db, Promise<unknown>>();
+async function ensureTwitterIndexes(db: Db) {
+  let ready = twitterIndexes.get(db);
+  if (!ready) {
+    ready = Promise.all([
+      db.collection("a-twitter-oauth").createIndex({ userId: 1 }, { unique: true }),
+      db.collection("a-twitter-identity").createIndex({ subject: 1 }, { unique: true }),
+      db.collection("a-twitter-identity").createIndex({ usernameLower: 1 }, { sparse: true }),
+      db.collection("a-twitter-following-cache").createIndex({ userId: 1, subject: 1, limit: 1 }, { unique: true }),
+      db.collection("a-twitter-following-cache").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    ]).catch(error => { twitterIndexes.delete(db); throw error; });
+    twitterIndexes.set(db, ready);
+  }
+  await ready;
 }
 
 async function getCollections() {
   const client = await clientPromise;
   const db = client.db();
+  await ensureTwitterIndexes(db);
   return {
     identities: db.collection<TwitterIdentityDoc>("a-twitter-identity"),
     followingCache:
@@ -185,24 +197,6 @@ function extractTwitterAccount(user: unknown) {
       linked.profilePictureUrl ??
       linked.profile_picture_url ??
       null,
-  };
-}
-
-function extractPrimaryPrivyWallet(user: unknown) {
-  const linked = extractLinkedAccounts(user).find(
-    (account) =>
-      account.type === "wallet" &&
-      (((account as WalletAccountLike).chain_type ?? (account as WalletAccountLike).chainType) ===
-        "ethereum") &&
-      (((account as WalletAccountLike).wallet_client_type ??
-        (account as WalletAccountLike).walletClientType) === "privy") &&
-      typeof (account as WalletAccountLike).address === "string"
-  ) as WalletAccountLike | undefined;
-
-  if (!linked?.address) return null;
-  return {
-    walletAddress: normalizeAddress(linked.address),
-    walletId: linked.id ?? null,
   };
 }
 
@@ -375,119 +369,6 @@ export async function fetchTwitterUserByUsername(
 
   await upsertTwitterIdentity(profile);
   return profile;
-}
-
-async function ensureTwitterUserWalletRecord(input: {
-  subject: string;
-  username: string;
-  name: string;
-  profilePictureUrl: string | null;
-}) {
-  const privy = getPrivyServerClient();
-
-  let user: unknown;
-  try {
-    user = await privy.users().getByTwitterSubject({ subject: input.subject });
-  } catch {
-    user = await privy.users().create({
-      linked_accounts: [
-        {
-          type: "twitter_oauth",
-          subject: input.subject,
-          username: input.username,
-          name: input.name,
-          ...(input.profilePictureUrl ? { profile_picture_url: input.profilePictureUrl } : {}),
-        },
-      ],
-    });
-  }
-
-  const userId = String((user as { id?: string }).id ?? "").trim() || null;
-  let primaryWallet = extractPrimaryPrivyWallet(user);
-
-  if (!primaryWallet?.walletAddress && userId) {
-    const createdWallet = await privy.wallets().create({
-      chain_type: "ethereum",
-      owner: { user_id: userId },
-      "privy-idempotency-key": `twitter-wallet:${input.subject}`,
-    });
-    primaryWallet = {
-      walletAddress: normalizeAddress(createdWallet.address),
-      walletId: createdWallet.id,
-    };
-  }
-
-  if (!primaryWallet?.walletAddress || !isAddress(primaryWallet.walletAddress)) {
-    return null;
-  }
-
-  const { identities } = await getCollections();
-  await identities.updateOne(
-    { subject: input.subject },
-    {
-      $set: {
-        username: input.username,
-        usernameLower: normalizeTwitterUsername(input.username),
-        name: input.name,
-        profilePictureUrl: input.profilePictureUrl,
-        description: null,
-        privyUserId: userId,
-        walletAddress: primaryWallet.walletAddress,
-        walletId: primaryWallet.walletId ?? null,
-        updatedAt: new Date(),
-      },
-      $setOnInsert: {
-        createdAt: new Date(),
-      },
-    },
-    { upsert: true }
-  );
-
-  return {
-    userId,
-    walletAddress: primaryWallet.walletAddress,
-    walletId: primaryWallet.walletId ?? null,
-  };
-}
-
-export async function resolveTwitterRecipientByUsername(
-  username: string,
-  options?: { actorUserId?: string | null }
-) {
-  const cleaned = normalizeTwitterUsername(username);
-  if (!cleaned) return null;
-
-  let identity = await getTwitterIdentityByUsername(cleaned);
-  if (!identity) {
-    const profile = await fetchTwitterUserByUsername(cleaned, options);
-    if (!profile) return null;
-    identity = await getTwitterIdentityByUsername(cleaned);
-  }
-
-  if (!identity) return null;
-
-  if (identity.walletAddress && isAddress(identity.walletAddress)) {
-    return {
-      address: identity.walletAddress,
-      username: identity.username,
-      source: "twitter" as const,
-    };
-  }
-
-  const wallet = await ensureTwitterUserWalletRecord({
-    subject: identity.subject,
-    username: identity.username,
-    name: identity.name ?? identity.username,
-    profilePictureUrl: identity.profilePictureUrl ?? null,
-  });
-
-  if (!wallet?.walletAddress) return null;
-
-  return {
-    address: wallet.walletAddress,
-    username: identity.username,
-    source: "twitter" as const,
-  };
 }
 
 export async function fetchTwitterFollowingForUser(input: {

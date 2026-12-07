@@ -2,14 +2,14 @@
   "id": "/",
   "name": "Tab",
   "short_name": "Tab",
-  "description": "Split, send, and get paid in seconds on Base.",
-  "start_url": "/?source=pwa",
+  "description": "Make plans together and keep a shared tab.",
+  "start_url": "/app?source=pwa",
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "browser"],
   "orientation": "portrait",
-  "background_color": "#0A0A14",
-  "theme_color": "#0A0A14",
+  "background_color": "#0B0B0B",
+  "theme_color": "#0B0B0B",
   "categories": ["finance", "social"],
   "icons": [
     {

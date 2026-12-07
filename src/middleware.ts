@@ -6,7 +6,7 @@ export function middleware(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set(
     "x-tab-surface",
-    isDinnerPath(request.nextUrl.pathname) ? "dinner" : "legacy",
+    isDinnerPath(request.nextUrl.pathname) ? "dinner" : "public",
   );
   return NextResponse.next({ request: { headers } });
 }

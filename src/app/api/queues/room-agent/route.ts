@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 const delivery = z
   .object({ jobId: z.string().max(100), token: z.string().uuid() })
   .strict();
-export const POST = agentQueue.handleCallback(
+const callback = agentQueue.handleCallback(
   async (payload) => {
     if (process.env.DINNER_ROOMS_ENABLED !== "true") return;
     const { db, service, agent } = await getDinnerServices();
@@ -20,3 +20,7 @@ export const POST = agentQueue.handleCallback(
         : { afterSeconds: Math.min(300, 30 * metadata.deliveryCount) },
   },
 );
+
+export async function POST(request: Request) {
+  return callback(request);
+}

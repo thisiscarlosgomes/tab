@@ -89,3 +89,26 @@ test("room store reuses successful index setup and retries failed setup", async 
   await store.get("fixture");
   assert.equal(setups, 2);
 });
+
+test("shared app connection creates no legacy collections and room indexes remain enforced", async () => {
+  const mongo = await MongoMemoryServer.create();
+  const previous = process.env.MONGODB_URI;
+  process.env.MONGODB_URI = mongo.getUri();
+  let client: import("mongodb").MongoClient | undefined;
+  try {
+    const { default: connection } = await import("../../src/lib/mongodb");
+    client = await connection;
+    const db = client.db();
+    assert.deepEqual(await db.listCollections().toArray(), []);
+    const { MongoRoomStore } = await import("../../src/lib/dinner/mongo-store");
+    await new MongoRoomStore(db).get("missing-room");
+    const indexes = await db.collection("dinner-rooms").indexes();
+    assert.ok(indexes.some(index => index.name === "id_1" && index.unique));
+    assert.deepEqual((await db.listCollections().toArray()).map(row => row.name), ["dinner-rooms"]);
+  } finally {
+    await client?.close();
+    await mongo.stop();
+    if (previous === undefined) delete process.env.MONGODB_URI;
+    else process.env.MONGODB_URI = previous;
+  }
+});

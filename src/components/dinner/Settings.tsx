@@ -7,7 +7,6 @@ import {
   MessageCircle,
   Users,
   ShieldCheck,
-  ArrowUpRight,
 } from "lucide-react";
 import { useDinner } from "./DinnerShell";
 
@@ -75,12 +74,6 @@ export function Settings() {
             </p>
           </div>
         </details>
-      </div>
-      <div className="dinner-settings-group">
-        <Link className="dinner-setting-row" href="/">
-          <span className="dinner-grow">Open legacy Tab</span>
-          <ArrowUpRight size={20} aria-hidden="true" />
-        </Link>
       </div>
       <button className="dinner-signout" onClick={() => void account?.logout()}>
         Sign out

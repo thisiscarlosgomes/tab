@@ -1,14 +1,23 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tab
 
-It utilizes `shadcn` for some core components and all data requests are done with `@tanstack/react-query` wrappers.
+A shared planning and expense app with personal and room agents. The supported app lives at `/app`; `/` redirects there.
 
-## Getting Started
+## Development
 
-First, run the development server:
+Use Node 24 and npm. Configure `.env.local` with the existing Privy, MongoDB, and model-provider settings, and enable `DINNER_ROOMS_ENABLED=true`.
 
-```bash
-bun dev
+```sh
+npm ci
+npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Validation
 
+```sh
+npm run verify:dinner
+npm run build
+```
+
+Disposable browser fixtures and live-model test commands are listed in `package.json`. Use isolated data for bill mutations.
+
+See [architecture](docs/dinner-room-architecture.md), [agent behavior](docs/tab-agent.md), [performance diagnostics](docs/dinner-performance.md), and [legacy removal](docs/legacy-removal.md).

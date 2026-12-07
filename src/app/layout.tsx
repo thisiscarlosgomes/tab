@@ -4,8 +4,6 @@ import { headers } from "next/headers";
 import type { Metadata } from "next";
 import type { Viewport } from "next";
 import { Providers } from "@/providers/Providers";
-// import { FooterNav } from "@/components/footer-nav";
-// import { Header } from "@/components/header";
 import { Analytics } from "@vercel/analytics/react";
 import { AppShell } from "@/components/AppShell";
 import "react-loading-skeleton/dist/skeleton.css";
@@ -15,23 +13,7 @@ const SITE_ORIGIN =
 const SITE_NAME = "Tab";
 const DEFAULT_TITLE = "Tab";
 const DEFAULT_DESCRIPTION =
-  "Split bills, send crypto, and get paid in seconds on Base.";
-
-const frame = {
-  version: "next",
-  imageUrl: `${SITE_ORIGIN}/cover.png`,
-  button: {
-    title: "launch tab",
-    action: {
-      type: "launch_frame",
-      name: "Tab",
-      url: SITE_ORIGIN,
-      iconImageUrl: `${SITE_ORIGIN}/newnewnewapp.png`,
-      splashImageUrl: `${SITE_ORIGIN}/newnewnewapp.png`,
-      splashBackgroundColor: "#201E23",
-    },
-  },
-};
+  "Make plans together, coordinate in chat, and keep a shared tab.";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -44,10 +26,9 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: SITE_NAME,
     keywords: [
       "split bills",
-      "crypto payments",
-      "base app",
+      "shared plans",
       "group payments",
-      "send USDC",
+      "group chat",
       "tab app",
     ],
     category: "finance",
@@ -112,7 +93,6 @@ export async function generateMetadata(): Promise<Metadata> {
     other: {
       "mobile-web-app-capable": "yes",
       "apple-mobile-web-app-capable": "yes",
-      "fc:frame": JSON.stringify(frame),
     },
   };
 }
@@ -140,11 +120,7 @@ export default async function RootLayout({
       "@type": "WebSite",
       name: SITE_NAME,
       url: SITE_ORIGIN,
-      potentialAction: {
-        "@type": "SearchAction",
-        target: `${SITE_ORIGIN}/receive/{username}`,
-        "query-input": "required name=username",
-      },
+
     },
     {
       "@context": "https://schema.org",
@@ -171,7 +147,6 @@ export default async function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
-        <meta name="base:app_id" content="68ed7bcce4ceccbd41c31b09" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
@@ -179,16 +154,10 @@ export default async function RootLayout({
       </head>
       <body className="select-none antialiased Text/Faint bg-background text-foreground scrollbar-vert">
         <Providers>
-          {/* <Header /> */}
           <AppShell>{children}</AppShell>
           <Analytics />
-          {/* <FooterNav /> */}
         </Providers>
-        {/* <Providers>
-          <Header />
-          {children}
-          <FooterNav />
-        </Providers> */}
+
       </body>
     </html>
   );

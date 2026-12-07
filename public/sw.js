@@ -15,7 +15,7 @@ self.addEventListener("push", (event) => {
     badge: payload.badge || "/icons/icon-192.png",
     tag: payload.tag || "tab-notification",
     data: {
-      url: payload.url || "/notifications",
+      url: payload.url || "/app/activity",
       ...(payload.data || {}),
     },
   };
@@ -25,7 +25,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = event.notification?.data?.url || "/notifications";
+  const url = event.notification?.data?.url || "/app/activity";
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
