@@ -1014,11 +1014,15 @@ export class DinnerAgentService {
         if (latest.assistance?.mode !== "smart" || latest.messages.some(m => m.kind !== "tab" && m.seq > request!.sequence!)) fail(409, "The conversation changed. Reply to Tab again with the current details.");
       }
 
-      if (scope.kind === "personal" && !(await this.db.collection<Session>("dinner-agent-sessions").findOne({
-        userId: actor.id, messages: { $elemMatch: { id: sourceId, role: "user" } },
-      }))) fail(409, "This conversation was cleared");
-      if (!(await runs.findOne({ key, lease, status: "running" })))
-        fail(409, "Agent run was superseded. Refresh safely.");
+      // Independent existence checks: don't transfer full histories or serialize reads.
+      const [session, run] = await Promise.all([
+        scope.kind === "personal" ? this.db.collection<Session>("dinner-agent-sessions").findOne({
+          userId: actor.id, messages: { $elemMatch: { id: sourceId, role: "user" } },
+        }, { projection: { _id: 1 } }) : Promise.resolve(true),
+        runs.findOne({ key, lease, status: "running" }, { projection: { _id: 1 } }),
+      ]);
+      if (!session) fail(409, "This conversation was cleared");
+      if (!run) fail(409, "Agent run was superseded. Refresh safely.");
     };
     try {
       timing.phase("routing");
