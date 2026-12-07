@@ -1,4 +1,5 @@
 "use client";
+import { dashboardSchema } from "@/lib/dinner/dashboard";
 import { PageSkeleton } from "./PageSkeleton";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -25,6 +26,7 @@ export function Home({
   const { api, me } = useDinner();
   const router = useRouter();
   const [data, setData] = useState<z.infer<typeof listSchema> | null>(null);
+  const [dashboard, setDashboard] = useState<z.infer<typeof dashboardSchema> | null>(null);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
@@ -34,13 +36,18 @@ export function Home({
   const [creationId] = useState(() => crypto.randomUUID());
   const refresh = useCallback(async () => {
     try {
-      const value = await api("/rooms", {}, listSchema);
-      setData(value);
+      if (destination === "today") {
+        const value = await api("/dashboard", {}, dashboardSchema);
+        setDashboard(value);
+        setData(value.rooms);
+      } else {
+        setData(await api("/rooms", {}, listSchema));
+      }
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load rooms");
     }
-  }, [api]);
+  }, [api, destination]);
   useEffect(() => {
     if (!me) return;
     void refresh();
@@ -291,8 +298,8 @@ export function Home({
             {roomList}
           </div>
           <aside className="dinner-stack">
-            <PlanAttention />
-            <PrivateReminders />
+            <PlanAttention plans={dashboard?.plans ?? []} error={dashboard?.plans === null ? "Plans could not refresh. Open your room to check." : ""} />
+            <PrivateReminders dashboardItems={dashboard?.reminders ?? []} dashboardError={dashboard?.reminders === null ? "Private reminders could not refresh." : ""} onRefresh={refresh} />
             <section className="dinner-card">
               <h2>Needs your attention</h2>
               {data.invites.map((i) => (

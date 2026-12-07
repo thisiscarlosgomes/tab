@@ -204,9 +204,9 @@ export class PlanService {
           : null,
     };
   }
-  async attention(actor: Actor) {
+  async attention(actor: Actor, authorizedRooms?: readonly { id: string; name: string }[]) {
     await this.ready;
-    const { rooms } = await this.dinner.list(actor);
+    const rooms = authorizedRooms ?? (await this.dinner.list(actor)).rooms;
     const roomNames = new Map(rooms.map(room => [room.id, room.name]));
     return (
       await this.collection

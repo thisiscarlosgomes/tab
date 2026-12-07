@@ -6,7 +6,6 @@ import type { Viewport } from "next";
 import { Providers } from "@/providers/Providers";
 import { Analytics } from "@vercel/analytics/react";
 import { AppShell } from "@/components/AppShell";
-import "react-loading-skeleton/dist/skeleton.css";
 
 const SITE_ORIGIN =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://usetab.app";

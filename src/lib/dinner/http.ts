@@ -1,3 +1,4 @@
+import { loadDashboard } from "./dashboard-service";
 import { PlanService } from "./plans/service";
 import { calendarFile } from "./plans/time";
 import { DinnerAgentService } from "./agent/service";
@@ -151,6 +152,8 @@ export async function handleDinner(
     )
       return json(await deps.service.preview(path[1]));
     const actor = await deps.actor(request);
+    if (path.length === 1 && path[0] === "dashboard" && method === "GET" && deps.plans && deps.agent)
+      return json(await loadDashboard(actor, deps.service, deps.plans, deps.agent));
     if (
       path[0] === "invites" &&
       path[1] &&

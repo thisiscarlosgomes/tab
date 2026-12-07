@@ -1,40 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { z } from "zod";
 import { useDinner } from "./DinnerShell";
-import { type PlanView, planSchema, planAttentionLabel } from "@/lib/dinner/plans/model";
+import { type PlanView, planAttentionLabel } from "@/lib/dinner/plans/model";
 
-export function PlanAttention() {
-  const { api, me } = useDinner();
-  const [plans, setPlans] = useState<(PlanView & { roomName: string })[]>([]);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let active = true;
-    const sync = async () => {
-      if (document.visibilityState !== "visible") return;
-      try {
-        const result = await api(
-          "/plans",
-          {},
-          z.array(planSchema.extend({ roomName: z.string() })),
-        );
-        if (active) {
-          setPlans(result);
-          setError("");
-        }
-      } catch {
-        if (active)
-          setError("Plans could not refresh. Open your room to check.");
-      }
-    };
-    void sync();
-    const timer = setInterval(() => void sync(), 10_000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, [api]);
+export function PlanAttention({ plans, error }: { plans: (PlanView & { roomName: string })[]; error: string }) {
+  const { me } = useDinner();
   if (!me) return null;
   return (
     <section className="dinner-card dinner-stack">

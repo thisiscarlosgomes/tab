@@ -4,7 +4,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { reminderSchema, Reminder } from "@/lib/dinner/agent/model";
 import { useDinner } from "./DinnerShell";
-export function PrivateReminders() {
+export function PrivateReminders({ dashboardItems, dashboardError = "", onRefresh }: { dashboardItems?: Reminder[]; dashboardError?: string; onRefresh?: () => Promise<void> } = {}) {
   const { api, me } = useDinner();
   const [items, setItems] = useState<Reminder[]>([]);
   const [error, setError] = useState("");
@@ -19,21 +19,25 @@ export function PrivateReminders() {
     }
   }, [api]);
   useEffect(() => {
-    if (!me) return;
+    if (!me || dashboardItems !== undefined) return;
     void refresh();
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
     }, 10000);
     return () => clearInterval(timer);
-  }, [me, refresh]);
+  }, [me, refresh, dashboardItems]);
   async function dismiss(id: string) {
     try {
       await api(`/agent/reminders/${id}`, { method: "DELETE" }, reminderSchema);
-      await refresh();
+      if (onRefresh) await onRefresh();
+      else await refresh();
+      setError("");
     } catch {
       setError("Could not dismiss. Retry safely.");
     }
   }
+  const visibleItems = dashboardItems ?? items;
+  const visibleError = error || dashboardError;
   return (
     <section className="dinner-card">
       <h2>Just for you</h2>
@@ -41,13 +45,13 @@ export function PrivateReminders() {
         Private reminders appear here when you open Tab, in your device’s time
         zone. No push or background money action.
       </p>
-      {error && (
+      {visibleError && (
         <p role="status" className="dinner-error">
-          {error}
+          {visibleError}
         </p>
       )}
-      {items.length ? (
-        items.map((item) => (
+      {visibleItems.length ? (
+        visibleItems.map((item) => (
           <div className="dinner-event" key={item.id}>
             <div>
               <h3>
@@ -73,11 +77,11 @@ export function PrivateReminders() {
             </div>
           </div>
         ))
-      ) : (
+      ) : !visibleError ? (
         <p className="dinner-note">
           Create a private reminder in a room’s Plan view.
         </p>
-      )}
+      ) : null}
     </section>
   );
 }
