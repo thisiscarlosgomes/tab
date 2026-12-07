@@ -7,6 +7,8 @@ import { handleDinner } from "@/lib/dinner/http";
 import { verifyDinnerSession } from "@/lib/dinner/auth";
 import { actorForProfile } from "@/lib/dinner/mongo-store";
 
+import { createRequestTiming } from "@/lib/dinner/request-timing";
+
 export const maxDuration = 60;
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,11 +21,18 @@ async function handler(
       { error: "Dinner rooms are not enabled" },
       { status: 404 },
     );
+  const timing = createRequestTiming(undefined, (durations) => {
+    console.info("Dinner slow response", JSON.stringify(durations));
+  });
   try {
-    const { db, service, agent, attachments } = await getDinnerServices();
-    return handleDinner(request, (await context.params).path ?? [], {
+    const { db, service, agent, attachments } = await timing.measure("services", getDinnerServices);
+    const verify = (req: Request) => timing.measure("auth", () => verifyDinnerSession(req));
+    const response = await handleDinner(request, (await context.params).path ?? [], {
       enabled: true,
-      actor: async (req) => actorForProfile(db, await verifyDinnerSession(req)),
+      actor: async (req) => {
+        const profile = await verify(req);
+        return timing.measure("identity", () => actorForProfile(db, profile));
+      },
       service,
       plans: new PlanService(db, service),
       agent,
@@ -36,7 +45,7 @@ async function handler(
         });
       },
       friends: async (req) => {
-        const profile = await verifyDinnerSession(req);
+        const profile = await verify(req);
         if (!profile.twitterSubject) return [];
         const { fetchTwitterFollowingForUser } = await import("@/lib/twitter");
         const friends = await fetchTwitterFollowingForUser({
@@ -61,13 +70,14 @@ async function handler(
         }));
       },
     });
+    return timing.finish(response);
   } catch {
-    return Response.json(
+    return timing.finish(Response.json(
       {
         error: "Rooms are temporarily unavailable. Check server configuration.",
       },
       { status: 503, headers: { "Cache-Control": "no-store" } },
-    );
+    ));
   }
 }
 export {
