@@ -2197,3 +2197,32 @@ test("retrying a completed bill edit after another edit never replays the old mu
   assert.deepEqual(after.expenses,before.expenses);
   assert.equal(after.messages.filter(m=>m.kind==='tab' && m.replyTo===first.id).length,1);
 });
+
+test("Ask Tab disambiguates cross-room bills, enforces creator permission and never replays old edits", async () => {
+  const first = await joined();
+  const second = await joined();
+  const {roomId,...fields} = expense(first.id);
+  const a = await dinner.draft(roomId,alice,{...fields,clientId:randomUUID()});
+  const b = await dinner.draft(second.id,alice,{...fields,clientId:randomUUID()});
+  const service = agent(async () => { throw new Error("Explicit commands should not need the model"); });
+  const ask = async (text:string,actor=alice) => {
+    const message = await service.personalSend(actor,{clientId:randomUUID(),text});
+    const reply = await service.respond(actor,{kind:"personal"},message.id);
+    return {message,reply};
+  };
+  assert.match((await ask('cancel Noodles')).reply.text,/More than one/);
+  assert.match((await ask(`cancel ${a.id}`,bob)).reply.text,/creator/);
+  assert.match((await ask('change that one total to $30 split equally')).reply.text,/Which saved bill/);
+  const before = await dinner.memberRoom(first.id,alice);
+  assert.equal(before.expenses[0].version,1);
+  const edited = await ask(`change ${a.id} total to $30 split equally`);
+  assert.match(edited.reply.text,/Updated Noodles/);
+  await ask(`change ${a.id} total to $40 split equally`);
+  await agent().respond(alice,{kind:"personal"},edited.message.id);
+  const saved = await dinner.memberRoom(first.id,alice);
+  assert.equal(saved.expenses[0].totalCents,4000);
+  assert.equal(saved.expenses[0].version,3);
+  const other = await dinner.memberRoom(second.id,alice);
+  assert.equal(other.expenses.find(e=>e.id===b.id)?.version,1);
+  assert.equal(other.expenses[0].status,'draft');
+});
