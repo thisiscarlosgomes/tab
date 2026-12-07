@@ -1367,7 +1367,7 @@ export class DinnerAgentService {
       const personalReply = scope.kind === "personal" ? await personalActionReply(this.dinner, actor, request?.text ?? "", sourceId, active, async () => (await this.session(actor)).proposals) : null;
       const generated = personalReply ?? planActionReply ?? (billTask?.status === "cancelled" ? "Cancelled this draft." : await this.runner(context));
       const text =
-        plainAssistantText(preparedPlan ? planPreparationReply(preparedPlan) : generated).trim().slice(0, 2000) ||
+        plainAssistantText(preparedPlan ? planPreparationReply(preparedPlan) : generated).trim() ||
         "I have no verified update. Open Money to review the recorded facts.";
       await active();
       if (scope.kind === "room") {

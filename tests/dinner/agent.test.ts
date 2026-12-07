@@ -2252,3 +2252,25 @@ test("disconnecting a reply stream does not abort persistence or duplicate the r
   assert.equal(calls,1);
   assert.equal((await service.session(alice)).messages.filter(m=>m.role==='assistant').length,1);
 });
+
+test("long streamed replies retain their complete text in the saved personal and room conversation", async () => {
+  const text = 'Pack water, food and a blanket. '.repeat(100) + 'Enjoy your picnic!';
+  assert.ok(text.length > 2000);
+  const service = agent(async context => { context.onDelta?.(text); return text; });
+  const personal = await service.personalSend(alice,{clientId:randomUUID(),text:'Give me detailed picnic tips'});
+  const events = await lines(await ndjsonRequest(service,'/agent/respond',{messageId:personal.id}));
+  assert.equal(events.at(-1)?.text,text);
+  assert.equal((await service.session(alice)).messages.at(-1)?.text,text);
+  const r = await joined();
+  const source = await addressed(r.id,alice,'@Tab give me detailed picnic tips');
+  const roomEvents = await lines(await ndjsonRequest(service,`/rooms/${r.id}/bot`,{messageId:source.id}));
+  assert.equal(roomEvents.at(-1)?.text,text);
+  assert.equal((await dinner.memberRoom(r.id,alice)).messages.at(-1)?.text,text);
+});
+
+test("token-limited replies omit unfinished tails and explicitly offer continuation", async () => {
+  const {finishAssistantText} = await import('../../src/lib/dinner/agent/plain-text');
+  assert.equal(finishAssistantText('Bring water. Pack a blanket. And remem',true),'Bring water. Pack a blanket. There’s more to cover. Ask me to continue.');
+  assert.equal(finishAssistantText('An unfinished first sentence',true),'There’s more to cover. Ask me to continue.');
+  assert.equal(finishAssistantText('Bring water. Enjoy!'),'Bring water. Enjoy!');
+});

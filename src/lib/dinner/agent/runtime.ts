@@ -8,7 +8,7 @@ import { prepareToolInput, normalizePreparation } from "./model";
 import { obligationSchema, usd } from "../model";
 import { loadSkill, skillCatalog, skillName } from "./skills";
 import type { AgentRunner } from "./capabilities";
-import { plainAssistantText } from "./plain-text";
+import { finishAssistantText } from "./plain-text";
 import { currentPlanningContext, planningStatusReply } from "./planning";
 import { nudgeInput } from "./room-tools";
 
@@ -377,7 +377,7 @@ export const runTabAgent: AgentRunner = async (context) => {
       messages: context.conversation,
       abortSignal: AbortSignal.timeout(40_000),
     });
-    return plainAssistantText(result.text || fallback);
+    return finishAssistantText(result.text || fallback, result.finishReason === "length");
   }
   const result = await agent.stream({
     messages: context.conversation,
@@ -388,7 +388,7 @@ export const runTabAgent: AgentRunner = async (context) => {
     text += delta;
     context.onDelta(delta);
   }
-  return plainAssistantText(text || fallback);
+  return finishAssistantText(text || fallback, (await result.finishReason) === "length");
 };
 
 function emit(context: Parameters<AgentRunner>[0], text: string) {
