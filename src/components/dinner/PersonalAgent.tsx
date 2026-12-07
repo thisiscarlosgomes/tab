@@ -118,7 +118,6 @@ export function PersonalAgent() {
       // Ignore polling snapshots captured before this send was acknowledged.
       historyVersion.current += 1;
       setPending(null);
-      setText("");
       setView((current) => ({
         ...current,
         messages: [

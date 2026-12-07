@@ -689,3 +689,26 @@ test("Ask Tab keeps the user's message visible before its reply when an older po
   await waitFor(() => assert.ok(!within(log).queryByText("How are things?")), { timeout: 7000 });
   assert.ok(!within(log).queryByText("Here is your verified summary. Nothing has been paid."));
 });
+
+test("Ask Tab preserves the next composed message when the previous send acknowledgement arrives", async () => {
+  let release!: () => void;
+  let started!: () => void;
+  const began = new Promise<void>(resolve => { started = resolve; });
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const request = async <T,>(path: string, init: RequestInit, schema: z.ZodType<T>): Promise<T> => {
+    const result = await api(path,init,schema);
+    if (path === '/agent/messages') { started(); await held; }
+    return result;
+  };
+  render(<DinnerContext.Provider value={{api:request,me:{id:alice.id,name:alice.name},image:async()=>new Blob()}}><PersonalAgent /></DinnerContext.Provider>);
+  const input = await screen.findByLabelText('Message Tab');
+  fireEvent.change(input,{target:{value:'First question'}});
+  fireEvent.click(screen.getByRole('button',{name:'Ask Tab'}));
+  await act(async()=>{ await began; });
+  fireEvent.change(input,{target:{value:'My next question'}});
+  assert.equal((screen.getByRole('button',{name:'Ask Tab'}) as HTMLButtonElement).disabled,true);
+  await act(async()=>{ release(); });
+  await screen.findByText('Here is your verified summary. Nothing has been paid.');
+  assert.equal((input as HTMLTextAreaElement).value,'My next question');
+  assert.equal((await agent.session(alice)).messages.filter(m=>m.role==='user').length,1);
+});
