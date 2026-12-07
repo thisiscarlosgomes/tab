@@ -2179,3 +2179,21 @@ test("bill commands preserve literal bill names and distinguish a replacement fr
   assert.equal(saved.expenses.find(e=>e.id===literal.id)?.status,"cancelled");
   assert.equal(saved.expenses.filter(e=>e.description==="Electric bill" && e.status==="draft").length,1);
 });
+
+test("retrying a completed bill edit after another edit never replays the old mutation", async () => {
+  const r = await joined();
+  const {roomId,...fields} = expense(r.id);
+  const draft = await dinner.draft(roomId,alice,{...fields,clientId:randomUUID()});
+  const service = agent();
+  const first = await addressed(r.id,alice,'@Tab change Noodles total to $30 split equally');
+  const response = await service.respond(alice,{kind:"room",roomId:r.id},first.id);
+  assert.match(response.text,/Updated Noodles to \$30/);
+  const second = await addressed(r.id,alice,'@Tab change Noodles total to $40 split equally');
+  await service.respond(alice,{kind:"room",roomId:r.id},second.id);
+  const before = await dinner.memberRoom(r.id,alice);
+  await agent().respond(alice,{kind:"room",roomId:r.id},first.id);
+  const after = await dinner.memberRoom(r.id,alice);
+  assert.equal(after.expenses.find(e=>e.id===draft.id)?.totalCents,4000);
+  assert.deepEqual(after.expenses,before.expenses);
+  assert.equal(after.messages.filter(m=>m.kind==='tab' && m.replyTo===first.id).length,1);
+});
