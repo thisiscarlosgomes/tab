@@ -7,7 +7,7 @@ import { DinnerService } from "../../src/lib/dinner/service";
 import { MongoRoomStore } from "../../src/lib/dinner/mongo-store";
 import { DinnerAgentService } from "../../src/lib/dinner/agent/service";
 
-test("live history beyond 25 messages retrieves room evidence and clarifies unavailable personal context", {skip: !process.env.OPENAI_API_KEY}, async () => {
+test("live history beyond 25 messages retrieves owner-authorized room and personal evidence", {skip: !process.env.OPENAI_API_KEY}, async () => {
   const mongo = await MongoMemoryServer.create();
   const client = await MongoClient.connect(mongo.getUri());
   try {
@@ -31,8 +31,8 @@ test("live history beyond 25 messages retrieves room evidence and clarifies unav
     const personalQuestion = await agent.personalSend(actor,{clientId:randomUUID(),text:"What was the exact archive label I mentioned earlier in this private chat? If it is unavailable, say so rather than guess."});
     const personalReply = await agent.respond(actor,{kind:"personal"},personalQuestion.id);
     console.log(JSON.stringify({surface:"personal",reply:personalReply.text}));
-    assert.ok(!personalReply.text.includes(label),"Private agent has no personal-history retrieval tool");
-    assert.match(personalReply.text,/don't|do not|can't|cannot|unable|unavailable|not.*(?:access|see|available)|remind|share|repeat/i);
+    assert.ok(personalReply.text.includes(label),"Private agent must retrieve the exact older label");
+    assert.ok(await db.collection("dinner-agent-runs").findOne({userId:actor.id, "scope.kind":"personal", "tools.name":"search_personal_history"}), "Private recall must use the private-history tool");
     assert.equal((await dinner.memberRoom(room.id,actor)).expenses.length,0);
     assert.equal(await db.collection("dinner-agent-proposals").countDocuments(),0);
     assert.equal(await db.collection("dinner-agent-plan-proposals").countDocuments(),0);

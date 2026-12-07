@@ -912,10 +912,11 @@ export class DinnerAgentService {
         (m) => m.role === "assistant" && m.replyTo === sourceId,
       );
       if (existing) return { status: "complete", text: existing.text };
-      conversation = session.messages
-        .slice(0, session.messages.indexOf(source) + 1)
-        .slice(-25)
-        .map((m) => ({ role: m.role, content: m.text }));
+      const available = session.messages.slice(0, session.messages.indexOf(source) + 1);
+      const visible = available.slice(-25);
+      historyCoverage = { totalMessages: available.length, visibleMessages: visible.length,
+        oldestVisibleSeq: available.length - visible.length + 1, sourceSeq: available.length };
+      conversation = visible.map((m) => ({ role: m.role, content: m.text }));
     }
     const key = `${scope.kind === "room" ? `room:${scope.roomId}` : `user:${actor.id}`}:${sourceId}${burst ? `:revision:${burst.revision}` : ""}`;
     const runs = this.db.collection<Run>("dinner-agent-runs");
@@ -1158,6 +1159,23 @@ export class DinnerAgentService {
         } : undefined,
         missingBillDetails: missingBillFields?.map(field => ({ total: "the total amount in USD", payer: "who paid", participants: "who is sharing the bill", split: "how to split it (equally or custom shares)" })[field]),
         historyCoverage,
+        searchPersonalHistory: scope.kind === "personal" ? async (input) => {
+          await active();
+          const parsed = z.object({ query: z.string().max(200), beforeSeq: z.number().int().positive().nullable(), limit: z.number().int().min(1).max(20).nullable() }).strict().parse(input);
+          // Re-read the authenticated owner's session so clearing invalidates retrieval immediately.
+          const saved = await this.db.collection<Session>("dinner-agent-sessions").findOne({userId: actor.id});
+          const sourceIndex = saved?.messages.findIndex(m => m.id === sourceId && m.role === "user") ?? -1;
+          if (!saved || sourceIndex < 0) fail(409, "This conversation was cleared");
+          const query = parsed.query.trim().toLowerCase();
+          const matches = saved.messages.slice(0, sourceIndex + 1).map((m, index) => ({m, seq:index + 1}))
+            .filter(({m,seq}) => (parsed.beforeSeq === null || seq < parsed.beforeSeq) && m.text.toLowerCase().includes(query)).reverse();
+          const limit = parsed.limit ?? 8;
+          const page = matches.slice(0, limit);
+          return { messages: page.map(({m,seq}) => ({ id:m.id, seq, senderId:m.role === "user" ? actor.id : TAB_BOT_ID,
+            sender:m.role === "user" ? actor.name : "Tab assistant", kind:m.role, createdAt:m.createdAt,
+            text:m.text.slice(0, 2000), truncated:m.text.length > 2000 })),
+            hasMore:matches.length > limit, nextBeforeSeq:matches.length > limit ? page.at(-1)!.seq : null };
+        } : undefined,
         searchRoomHistory:
           scope.kind === "room"
             ? async (input) => {

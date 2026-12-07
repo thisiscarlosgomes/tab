@@ -1625,7 +1625,8 @@ test("room history rechecks membership", async () => {
 test("personal agent has no room history capability", async () => {
   const service = agent(async (context) => {
     assert.equal(context.searchRoomHistory, undefined);
-    assert.equal(context.historyCoverage, undefined);
+    assert.equal(context.historyCoverage?.visibleMessages, 1);
+    assert.ok(context.searchPersonalHistory);
     return "Personal summary";
   });
   const source = await service.personalSend(alice, {
@@ -2289,4 +2290,42 @@ for (const gap of [23,24]) test(`personal context includes exactly the latest 25
   const source=await service.personalSend(alice,{clientId:randomUUID(),text:'What was my earlier reference?'});
   await service.personalSend(alice,{clientId:randomUUID(),text:'Future update'});
   await service.respond(alice,{kind:'personal'},source.id);
+});
+
+
+test("private history search is owner-scoped, request-bounded, paginated and invalidated by clear", async () => {
+  let checked = false;
+  const service = agent(async context => {
+    assert.ok(context.searchPersonalHistory);
+    assert.equal(context.searchRoomHistory,undefined);
+    const found = await context.searchPersonalHistory!({query:"archive",beforeSeq:null,limit:null});
+    assert.deepEqual(found.messages.map(m=>m.text),['Archive: own old reference']);
+    const first = await context.searchPersonalHistory!({query:"",beforeSeq:null,limit:2});
+    assert.equal(first.messages.length,2);
+    assert.equal(first.hasMore,true);
+    const next = await context.searchPersonalHistory!({query:"",beforeSeq:first.nextBeforeSeq,limit:2});
+    assert.ok(next.messages.every(m=>m.seq < first.nextBeforeSeq!));
+    await assert.rejects(context.searchPersonalHistory!({query:"",beforeSeq:null,limit:21}));
+    await assert.rejects(context.searchPersonalHistory!({query:"",beforeSeq:null,limit:2,userId:bob.id} as never));
+    await service.clearPersonalChat(alice);
+    await assert.rejects(context.searchPersonalHistory!({query:"archive",beforeSeq:null,limit:null}),/cleared/);
+    checked = true;
+    return 'Must not restore cleared history';
+  });
+  await service.personalSend(bob,{clientId:randomUUID(),text:'Archive: other user secret'});
+  await service.personalSend(alice,{clientId:randomUUID(),text:'Archive: own old reference'});
+  for(let i=0;i<26;i++) await service.personalSend(alice,{clientId:randomUUID(),text:`Filler ${i}`});
+  const source=await service.personalSend(alice,{clientId:randomUUID(),text:'Find the older reference'});
+  await service.personalSend(alice,{clientId:randomUUID(),text:'Archive: future update'});
+  await assert.rejects(service.respond(alice,{kind:'personal'},source.id));
+  assert.equal(checked,true);
+  assert.equal((await service.session(alice)).messages.length,0);
+  assert.equal((await service.session(bob)).messages.length,1);
+});
+
+test("room agents cannot search private chat history", async () => {
+  const r=await joined();
+  const source=await addressed(r.id);
+  await agent(async context=>{ assert.equal(context.searchPersonalHistory,undefined); return 'Room only'; })
+    .respond(alice,{kind:'room',roomId:r.id},source.id);
 });

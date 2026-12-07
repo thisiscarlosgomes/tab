@@ -41,6 +41,7 @@ export type AgentContext = {
     hasMore: boolean;
     nextBeforeSeq: number | null;
   }>;
+  searchPersonalHistory?: AgentContext["searchRoomHistory"];
   memory: string;
   agreements: string;
   readContext: () => Promise<unknown>;
