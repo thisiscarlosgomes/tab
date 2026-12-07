@@ -5,6 +5,8 @@ import { applyDocumentTheme, isDinnerPath } from "@/lib/dinner/theme";
 import { usePathname } from "next/navigation";
 import { PrivyProvider } from "@privy-io/react-auth";
 import { Toaster } from "sonner";
+import { DinnerFrame } from "@/components/dinner/DinnerFrame";
+import { PageSkeleton } from "@/components/dinner/PageSkeleton";
 import { base } from "viem/chains";
 
 function Providers({ children }: React.PropsWithChildren) {
@@ -19,7 +21,13 @@ function Providers({ children }: React.PropsWithChildren) {
     setHasMounted(true);
   }, []);
 
-  if (!hasMounted) return null;
+  // Send public loading feedback in the initial HTML while auth initializes.
+  // Never render authenticated children outside the identity provider.
+  if (!hasMounted) return dinnerMode ? (
+    <DinnerFrame pathname={pathname} landing name="Account">
+      <PageSkeleton />
+    </DinnerFrame>
+  ) : <div role="status" aria-label="Loading page">Loading…</div>;
 
   const content = (
     <>
