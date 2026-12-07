@@ -927,16 +927,19 @@ export class DinnerAgentService {
         if (topic && billDiscussion(topic.text)) smartBillContext = `The current requester accepted Tab's offer to prepare a reviewable bill for this earlier proposal: ${JSON.stringify(topic ? { text: topic.text, authorId: topic.authorId } : null)}. Use an explicitly discussed amount as the proposed total, but clarify conflicting amounts or currency. Suggested participants are ${JSON.stringify(room.assistance.offer.participants)}. Confirm whether the split is for these two people or everyone unless the requester explicitly selected participants. Confirmed participant IDs: ${JSON.stringify(smartParticipants)}. Ask for missing payer; never infer payment from acceptance. Do not confirm or pay anything.`;
       }
     } else {
-      const session = await this.session(actor);
+      // Generation needs history, not the UI proposal lists and publication checks.
+      const session = await this.db.collection<Session>("dinner-agent-sessions")
+        .findOne({ userId: actor.id }, { projection: { messages: 1, _id: 0 } });
+      const messages = session?.messages ?? [];
       const source =
-        session.messages.find((m) => m.id === sourceId && m.role === "user") ??
+        messages.find((m) => m.id === sourceId && m.role === "user") ??
         fail(404, "Your message was not found");
       request = { messageId: source.id, text: source.text };
-      const existing = session.messages.find(
+      const existing = messages.find(
         (m) => m.role === "assistant" && m.replyTo === sourceId,
       );
       if (existing) return { status: "complete", text: existing.text };
-      const available = session.messages.slice(0, session.messages.indexOf(source) + 1);
+      const available = messages.slice(0, messages.indexOf(source) + 1);
       const visible = available.slice(-25);
       olderEvidence = relevantOlderMessages(available.map((m,index) => ({text:m.text,role:m.role,seq:index + 1})), source.text);
       historyCoverage = { totalMessages: available.length, visibleMessages: visible.length,

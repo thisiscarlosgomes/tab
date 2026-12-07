@@ -47,7 +47,7 @@ const carol: Actor = {
 };
 before(async () => {
   mongo = await MongoMemoryServer.create();
-  client = await MongoClient.connect(mongo.getUri());
+  client = await MongoClient.connect(mongo.getUri(), { monitorCommands: true });
   db = client.db("agent-tests");
 });
 after(async () => {
@@ -2332,4 +2332,39 @@ test("room agents cannot search private chat history", async () => {
   const source=await addressed(r.id);
   await agent(async context=>{ assert.equal(context.searchPersonalHistory,undefined); return 'Room only'; })
     .respond(alice,{kind:'room',roomId:r.id},source.id);
+});
+
+
+test("personal generation reads history without loading dashboard proposals", async () => {
+  let calls = 0;
+  const service = agent(async (context) => {
+    calls++;
+    assert.equal(context.conversation.length, 25);
+    assert.equal(context.historyCoverage?.totalMessages, 30);
+    assert.equal(context.conversation[0].content, "hello 5");
+    assert.equal(context.conversation.at(-1)?.content, "hello 29");
+    return "Hello!";
+  });
+  let sourceId = "";
+  for (let i = 0; i < 30; i++) {
+    sourceId = (await service.personalSend(alice, { clientId: randomUUID(), text: `hello ${i}` })).id;
+  }
+  const reads: string[] = [];
+  const track = (event: import("mongodb").CommandStartedEvent) => {
+    if (event.commandName === "find") reads.push(event.command.find);
+    if (event.commandName === "aggregate") reads.push(event.command.aggregate);
+  };
+  client.on("commandStarted", track);
+  try {
+    await service.respond(alice, { kind: "personal" }, sourceId);
+    await service.respond(alice, { kind: "personal" }, sourceId);
+    await assert.rejects(service.respond(bob, { kind: "personal" }, sourceId), denied);
+  } finally {
+    client.off("commandStarted", track);
+  }
+  assert.equal(calls, 1);
+  assert.ok(reads.includes("dinner-agent-sessions"));
+  assert.ok(!reads.includes("dinner-agent-proposals"));
+  assert.ok(!reads.includes("dinner-agent-plan-proposals"));
+  assert.equal((await service.session(alice)).messages.length, 31);
 });
