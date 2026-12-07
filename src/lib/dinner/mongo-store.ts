@@ -118,20 +118,22 @@ export async function actorForProfile(
     userIndexes.set(db, indexes);
   }
   await indexes;
+  let user;
   try {
-    await users.updateOne(
+    user = await users.findOneAndUpdate(
       { privyId: profile.privyId },
       {
         $setOnInsert: { id: randomUUID(), privyId: profile.privyId },
         $set: { name: profile.name, twitterSubject: profile.twitterSubject },
       },
-      { upsert: true },
+      { upsert: true, returnDocument: "after" },
     );
   } catch (error) {
     if (!(error instanceof MongoServerError) || error.code !== 11000)
       throw error;
+    // A concurrent first login may have inserted this identity first.
+    user = await users.findOne({ privyId: profile.privyId });
   }
-  const user = await users.findOne({ privyId: profile.privyId });
   if (!user) throw new DinnerError(503, "Could not load your room identity");
   return {
     id: user.id,
