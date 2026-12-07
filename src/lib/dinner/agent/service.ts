@@ -1084,17 +1084,20 @@ export class DinnerAgentService {
       const readRoom = async (roomId: string) => {
         await active();
         const room = await this.scopeRoom(actor, scope, roomId);
-        const proposals = await this.roomProposals(actor, roomId);
-        const receiptDrafts = await this.db.collection("dinner-pending-expenses")
-          .find({ roomId, userId: actor.id, status: { $in: ["collecting", "preparing"] } })
-          .project({ _id: 0, taskId: 1, description: 1, totalCents: 1, status: 1 }).toArray();
+        const [proposals, receiptDrafts] = await Promise.all([
+          this.roomProposals(actor, roomId),
+          this.db.collection("dinner-pending-expenses")
+            .find({ roomId, userId: actor.id, status: { $in: ["collecting", "preparing"] } })
+            .project({ _id: 0, taskId: 1, description: 1, totalCents: 1, status: 1 }).toArray(),
+        ]);
         await runs.updateOne({ key, lease, status: "running" }, { $set: { factsRead: {
           billIds: room.expenses.filter(e => e.status !== "cancelled").map(e => e.id), proposalIds: proposals.map(p => p.id),
         } } });
+        const facts = this.roomFacts(roomView(room));
         return {
-          ...this.roomFacts(roomView(room)),
+          ...facts,
           billCounts: {
-            ...this.roomFacts(roomView(room)).billCounts,
+            ...facts.billCounts,
             awaitingConfirmation: room.expenses.filter(e => e.status === "draft").length + proposals.filter(p => !p.appliedExpenseId && !p.correctionOf).length,
           },
           billCountGuidance: "Counts cover the entire room, not just the recent expenses or 25-message window. Awaiting payment counts distinct confirmed bills with outstanding shares, including payment claims awaiting recipient confirmation. Awaiting confirmation counts reviewable drafts/proposals once each. Unfinished receipt/manual tasks are not confirmed bills. Deleted and cancelled bills are excluded. Answer status/count questions directly; do not resume creation.",
@@ -1346,8 +1349,9 @@ export class DinnerAgentService {
           };
         },
         readContext: async () => {
-          await active();
+          // readRoom performs the same validity check before checking membership.
           if (scope.kind === "room") return readRoom(scope.roomId);
+          await active();
           const rooms = await this.dinner.financialRooms(actor);
           return {
             rooms: rooms.map((r) => ({
