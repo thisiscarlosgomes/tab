@@ -56,6 +56,8 @@ after(async () => {
 });
 beforeEach(async () => {
   await db.dropDatabase();
+  // Dropping indexes starts a fresh database lifecycle, including readiness caches.
+  db = client.db("agent-tests");
   dinner = new DinnerService(new MongoRoomStore(db));
   await dinner.list(alice);
 });

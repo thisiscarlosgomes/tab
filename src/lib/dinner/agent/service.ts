@@ -127,7 +127,10 @@ export class DinnerAgentService {
         .createIndex({ key: 1 }, { unique: true }),
       this.db
         .collection<Proposal>("dinner-agent-proposals")
-        .createIndex({ runKey: 1 }, { unique: true }),
+        .createIndexes([
+          { key: { runKey: 1 }, unique: true },
+          { key: { userId: 1, createdAt: -1 } },
+        ]),
       this.db.collection("dinner-agent-bursts").createIndex({ roomId: 1, userId: 1, messageIds: 1 }),
       this.db
         .collection("dinner-bill-tasks")
@@ -137,7 +140,10 @@ export class DinnerAgentService {
         .createIndex({ roomId: 1, userId: 1, lastSeq: -1 }),
       this.db
         .collection<PlanProposal>("dinner-agent-plan-proposals")
-        .createIndex({ runKey: 1 }, { unique: true }),
+        .createIndexes([
+          { key: { runKey: 1 }, unique: true },
+          { key: { userId: 1, createdAt: -1 } },
+        ]),
       this.db
         .collection<Reminder>("dinner-reminders")
         .createIndex({ userId: 1, clientId: 1 }, { unique: true }),

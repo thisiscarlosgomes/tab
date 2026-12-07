@@ -32,21 +32,33 @@ export function planView(plan: Plan, actor: Actor): PlanView {
     }),
   });
 }
+const planIndexes = new WeakMap<Db, Promise<unknown>>();
+
 export class PlanService {
   private collection;
-  private ready;
   constructor(
-    db: Db,
+    private db: Db,
     private dinner: DinnerService,
     private now = () => new Date().toISOString(),
   ) {
     this.collection = db.collection<Plan>("dinner-plans");
-    this.ready = this.collection.createIndexes([
-      { key: { id: 1 }, unique: true },
-      { key: { creatorId: 1, creationId: 1 }, unique: true },
-      { key: { roomId: 1, createdAt: -1 } },
-    ]);
   }
+  private get ready() {
+    let ready = planIndexes.get(this.db);
+    if (!ready) {
+      ready = this.collection.createIndexes([
+        { key: { id: 1 }, unique: true },
+        { key: { creatorId: 1, creationId: 1 }, unique: true },
+        { key: { roomId: 1, createdAt: -1 } },
+      ]).catch(error => {
+        planIndexes.delete(this.db);
+        throw error;
+      });
+      planIndexes.set(this.db, ready);
+    }
+    return ready;
+  }
+
   async list(actor: Actor, roomId: string, before?: string) {
     await this.ready;
     await this.dinner.memberRoom(roomId, actor);
@@ -195,6 +207,7 @@ export class PlanService {
   async attention(actor: Actor) {
     await this.ready;
     const { rooms } = await this.dinner.list(actor);
+    const roomNames = new Map(rooms.map(room => [room.id, room.name]));
     return (
       await this.collection
         .find({
@@ -207,7 +220,7 @@ export class PlanService {
         .toArray()
     ).map((p) => ({
       ...planView(p, actor),
-      roomName: rooms.find((r) => r.id === p.roomId)?.name ?? "Room",
+      roomName: roomNames.get(p.roomId) ?? "Room",
     }));
   }
   async get(actor: Actor, roomId: string, id: string) {

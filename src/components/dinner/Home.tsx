@@ -13,7 +13,7 @@ import {
   coordinationActivity,
 } from "@/lib/dinner/projections";
 import { totals, usd } from "@/lib/dinner/model";
-import { PlanAttention } from "./Plans";
+import { PlanAttention } from "./PlanAttention";
 import { PrivateReminders } from "./PrivateReminders";
 import { useDinner } from "./DinnerShell";
 
