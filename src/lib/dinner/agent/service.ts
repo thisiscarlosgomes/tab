@@ -1,3 +1,4 @@
+import { visibleSessionProposals } from "./publication-visibility";
 import { relevantOlderMessages } from "./history-evidence";
 import { personalActionReply } from "./personal-actions";
 import { resolveSlot } from "../plans/time";
@@ -166,14 +167,13 @@ export class DinnerAgentService {
         .find({ userId: actor.id }, { projection: { _id: 0 } })
         .sort({ createdAt: -1 }).limit(50).toArray(),
     ]);
-    const rooms = new Map<string, Awaited<ReturnType<DinnerService["memberRoom"]>>>();
-    for (const p of proposals.filter(p => p.publication)) {
-      if (rooms.has(p.roomId)) continue;
-      try { rooms.set(p.roomId, await this.dinner.memberRoom(p.roomId, actor)); }
-      catch (error) { if (!(error instanceof DinnerError && [403, 404].includes(error.status))) throw error; }
-    }
-    return { planProposals, messages: session?.messages ?? [], proposals: proposals.filter(p => !p.publication || rooms.get(p.roomId)?.messages.some(m => m.kind === "tab" && m.runId === p.publication!.sourceId && m.agentRevision === p.publication!.revision)) };
+    return {
+      planProposals,
+      messages: session?.messages ?? [],
+      proposals: await visibleSessionProposals(this.db, actor.id, proposals),
+    };
   }
+
   async clearPersonalChat(actor: Actor) {
     await this.ready;
     await this.db.collection<Session>("dinner-agent-sessions").updateOne(

@@ -7,6 +7,7 @@
 | Every route creates a PlanService that immediately checks indexes, including non-plan endpoints | Lazy, shared per-database index readiness; failed initialization remains retryable | 20 plan requests: 20 createIndexes commands before, 1 after. Constructing unused services performs no database work. |
 | Private proposal queries filter by userId and sort by createdAt, but only runKey was indexed | Compound userId / createdAt indexes for both expense and plan proposals | Disposable dataset: 2,020 documents examined before for expense proposals; 20 after for both collections, with 20 owner-only results. This is scan work, not wall-clock page speed. |
 | Home imports the full plan editor to render plan summaries | Extract PlanAttention into an independent client module | Production build: Today, Rooms and Activity first-load JavaScript fell from 662 KB to 609 KB (53 KB, about 8%). No plan UI behavior changes. |
+| Chat refresh checks publication through sequential full-room reads | One fresh membership-scoped query projects only publication identifiers | Disposable 22-room check: 22 reads / 4,433,373 response bytes before; 1 read / 1,661 bytes after. Missing rooms, removed members, stale revisions, cross-room references and human-message lookalikes remain excluded. |
 | Plan attention repeatedly scans rooms to find each plan's room name | Build one room-name map | Linear lookup preparation rather than repeated room scans. |
 
 Tests cover concurrent initialization, failed initialization recovery, retained unique indexes, bounded query work and owner isolation. Existing permission, financial mutation, chat ordering, and plan consent tests remain required.
@@ -14,7 +15,7 @@ Tests cover concurrent initialization, failed initialization recovery, retained 
 ## Remaining priorities
 
 1. Personal session polling reloads the complete conversation and up to 150 proposals every five seconds. Introduce an owner-scoped revision/cursor protocol with clear-chat invalidation and reliable reconnect behavior before replacing full reads.
-2. Published private proposals validate room publication through sequential full-room reads. Batch authorized publication checks and project only the required evidence; retain membership and revision checks.
+2. Publication checks are now batched (see above). Monitor query time on rooms approaching the history limit; Mongo still evaluates the relevant message arrays internally.
 3. Today loads rooms, plan attention, and reminders independently, repeating authentication and overlapping room reads. Consider one authorized dashboard read that returns independently validated sections without turning a partial failure into a blank page.
 4. Authentication providers still prevent initial server-rendered app content, and Privy dominates common client JavaScript. Measure a server-rendered shell and route-specific auth loading without breaking OAuth grants or existing sessions.
 5. QueryClientProvider and SkeletonTheme remain mounted although the supported UI has no consumers. Remove the wrappers and unused skeleton stylesheet after verifying auth-provider independence.
