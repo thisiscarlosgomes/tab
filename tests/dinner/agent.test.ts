@@ -2226,3 +2226,29 @@ test("Ask Tab disambiguates cross-room bills, enforces creator permission and ne
   assert.equal(other.expenses.find(e=>e.id===b.id)?.version,1);
   assert.equal(other.expenses[0].status,'draft');
 });
+
+test("disconnecting a reply stream does not abort persistence or duplicate the reply on retry", async () => {
+  let release!: () => void;
+  const resume = new Promise<void>(resolve => { release = resolve; });
+  let calls = 0;
+  const service = agent(async context => {
+    calls++;
+    context.onDelta?.('First part. ');
+    await resume;
+    context.onDelta?.('Last part.');
+    return 'First part. Last part.';
+  });
+  const original = service.respond.bind(service);
+  let operation!: ReturnType<typeof service.respond>;
+  service.respond = (...args) => { operation = original(...args); return operation; };
+  const source = await service.personalSend(alice,{clientId:randomUUID(),text:'Tell me something brief'});
+  const response = await ndjsonRequest(service,'/agent/respond',{messageId:source.id});
+  const reader = response.body!.getReader();
+  await reader.read();
+  await reader.cancel();
+  release();
+  assert.equal((await operation).status,'complete');
+  await service.respond(alice,{kind:'personal'},source.id);
+  assert.equal(calls,1);
+  assert.equal((await service.session(alice)).messages.filter(m=>m.role==='assistant').length,1);
+});

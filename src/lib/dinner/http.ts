@@ -50,14 +50,16 @@ function agentReply(
     const queue: Uint8Array[] = [];
     let opened = false;
     let finished = false;
+    let disconnected = false;
     const write = (value: unknown) => {
+      if (disconnected) return;
       const line = encoder.encode(JSON.stringify(value) + "\n");
       if (controller) controller.enqueue(line);
       else queue.push(line);
     };
     const finish = () => {
       finished = true;
-      controller?.close();
+      if (!disconnected) controller?.close();
     };
     const open = () => {
       if (opened) return;
@@ -69,6 +71,11 @@ function agentReply(
               controller = c;
               for (const line of queue.splice(0)) c.enqueue(line);
               if (finished) c.close();
+            },
+            cancel() {
+              // Delivery can end before generation. Preserve the saved reply for recovery.
+              disconnected = true;
+              queue.length = 0;
             },
           }),
           {
