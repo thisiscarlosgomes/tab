@@ -103,6 +103,7 @@ export type NeedsDetails = {
 };
 export type Proposal = z.infer<typeof proposalSchema>;
 export const agentViewSchema = z.object({
+  historyMode: z.enum(["append", "replace"]).optional(),
   messages: z.array(turnSchema),
   proposals: z.array(proposalSchema),
   planProposals: z.array(planProposalSchema),

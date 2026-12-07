@@ -89,7 +89,7 @@ async function api<T>(
 ): Promise<T> {
   const response = await handleDinner(
     new Request(`http://localhost/api/dinner${path}`, init),
-    path.slice(1).split("/"),
+    path.split("?")[0].slice(1).split("/"),
     { enabled: true, actor: async () => actor, service, attachments, agent },
   );
   const raw: unknown = await response.json();
@@ -662,13 +662,14 @@ test("Confirm on a new bill card skips editing and posts a single group notice",
 test("Ask Tab keeps the user's message visible before its reply when an older poll arrives late", { timeout: 20000 }, async (t) => {
   Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
   t.after(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); });
+  await agent.personalSend(alice, { clientId: randomUUID(), text: "Earlier saved message" });
   let releasePoll: (() => void) | undefined;
   let signalPoll: () => void = () => {};
   const pollStarted = new Promise<void>(resolve => { signalPoll = resolve; });
   let sessionReads = 0;
   const request = async <T,>(path: string, init: RequestInit, schema: z.ZodType<T>): Promise<T> => {
     const result = await api(path, init, schema);
-    if (path === "/agent/session" && ++sessionReads === 2) {
+    if (path.split("?")[0] === "/agent/session" && ++sessionReads === 2) {
       signalPoll();
       await new Promise<void>(resolve => { releasePoll = resolve; });
     }
@@ -711,4 +712,17 @@ test("Ask Tab preserves the next composed message when the previous send acknowl
   await screen.findByText('Here is your verified summary. Nothing has been paid.');
   assert.equal((input as HTMLTextAreaElement).value,'My next question');
   assert.equal((await agent.session(alice)).messages.filter(m=>m.role==='user').length,1);
+});
+
+
+test("Ask Tab replaces visible history when another device clears and restarts it", { timeout: 20000 }, async (t) => {
+  Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+  t.after(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); });
+  await agent.personalSend(alice, { clientId: randomUUID(), text: "Old device history" });
+  render(<DinnerContext.Provider value={{ api, me: { id: alice.id, name: alice.name }, image: async () => new Blob() }}><PersonalAgent /></DinnerContext.Provider>);
+  await screen.findByText("Old device history");
+  await agent.clearPersonalChat(alice);
+  await agent.personalSend(alice, { clientId: randomUUID(), text: "New device history" });
+  await screen.findByText("New device history", {}, { timeout: 8000 });
+  assert.equal(screen.queryByText("Old device history"), null);
 });

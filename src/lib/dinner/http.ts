@@ -179,7 +179,7 @@ export async function handleDinner(
         return json(await agent.wallet(actor));
       if (path[0] === "agent") {
         if (path.length === 2 && path[1] === "session" && method === "GET")
-          return json(await agent.session(actor));
+          return json(await agent.session(actor, z.string().uuid().optional().parse(new URL(request.url).searchParams.get("after") ?? undefined)));
         if (path.length === 2 && path[1] === "session" && method === "DELETE")
           return json(await agent.clearPersonalChat(actor));
         if (path.length === 2 && path[1] === "messages" && method === "POST")

@@ -156,10 +156,24 @@ export class DinnerAgentService {
   async wallet(actor: Actor) {
     return walletProjection(await this.dinner.financialRooms(actor), actor.id);
   }
-  async session(actor: Actor) {
+  async session(actor: Actor, after?: string) {
     await this.ready;
     const [session, proposals, planProposals] = await Promise.all([
-      this.db.collection<Session>("dinner-agent-sessions").findOne({ userId: actor.id }),
+      after
+        ? this.db.collection<Session>("dinner-agent-sessions").aggregate<Session & { historyMode: "append" | "replace" }>([
+            { $match: { userId: actor.id } },
+            { $set: { anchor: { $indexOfArray: ["$messages.id", after] } } },
+            { $project: {
+              _id: 0,
+              historyMode: { $cond: [{ $gte: ["$anchor", 0] }, "append", "replace"] },
+              messages: { $cond: [
+                { $gte: ["$anchor", 0] },
+                { $slice: ["$messages", { $add: ["$anchor", 1] }, { $size: "$messages" }] },
+                "$messages",
+              ] },
+            } },
+          ]).next()
+        : this.db.collection<Session>("dinner-agent-sessions").findOne({ userId: actor.id }),
       this.db.collection<Proposal>("dinner-agent-proposals")
         .find({ userId: actor.id }, { projection: { _id: 0 } })
         .sort({ createdAt: -1 }).limit(100).toArray(),
@@ -170,6 +184,7 @@ export class DinnerAgentService {
     return {
       planProposals,
       messages: session?.messages ?? [],
+      ...(after ? { historyMode: session && "historyMode" in session ? session.historyMode : "replace" } : {}),
       proposals: await visibleSessionProposals(this.db, actor.id, proposals),
     };
   }

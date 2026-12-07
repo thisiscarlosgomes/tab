@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState, useRef } from "react";
 import { z } from "zod";
 import { agentViewSchema, Turn, turnSchema } from "@/lib/dinner/agent/model";
 import { useDinner } from "./DinnerShell";
+import { mergePersonalHistory } from "@/lib/dinner/agent/session-sync";
 import { sendOnEnter } from "./chat-keyboard";
 import { AgentCards } from "./AgentCards";
 import { LiveReply, SuggestedPrompts, useTabReply } from "./TabReply";
@@ -42,12 +43,19 @@ export function PersonalAgent() {
   const [busy, setBusy] = useState(false);
   const historyVersion = useRef(0);
   const clearing = useRef(false);
+  const historyCursor = useRef<string | null>(null);
+  const refreshRequest = useRef(0);
+  const appliedRefresh = useRef(0);
   const refresh = useCallback(async () => {
     if (clearing.current) return;
     const version = historyVersion.current;
-    const next = await api("/agent/session", {}, agentViewSchema);
-    if (version !== historyVersion.current) return;
-    setView(next);
+    const request = ++refreshRequest.current;
+    const after = historyCursor.current;
+    const next = await api(after ? `/agent/session?after=${encodeURIComponent(after)}` : "/agent/session", {}, agentViewSchema);
+    if (version !== historyVersion.current || request < appliedRefresh.current) return;
+    appliedRefresh.current = request;
+    historyCursor.current = next.messages.at(-1)?.id ?? (next.historyMode === "append" ? after : null);
+    setView(current => mergePersonalHistory(current, next));
     setLoaded(true);
   }, [api]);
   useEffect(() => {
@@ -76,6 +84,7 @@ export function PersonalAgent() {
     try {
       const next = await api("/agent/session", { method: "DELETE" }, agentViewSchema);
       tabReply.reset();
+      historyCursor.current = next.messages.at(-1)?.id ?? null;
       setView(next);
       setText("");
     } catch {
