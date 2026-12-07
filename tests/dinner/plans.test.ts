@@ -755,7 +755,6 @@ test("chat parser does not turn conditions, quotations, or third-party claims in
     "../../src/lib/dinner/agent/plan-chat-intent"
   );
   for (const text of [
-    "@Tab if Nina agrees go ahead",
     "@Tab Maya says go ahead without me",
     '@Tab "go ahead without me"',
     "@Tab don't go ahead",
@@ -763,6 +762,8 @@ test("chat parser does not turn conditions, quotations, or third-party claims in
   ])
     assert.equal(planChatIntent(text), null);
   assert.equal(planChatIntent("@Tab I'm not going"), "opt_out");
+  for (const text of ["@Tab maybe", "@Tab if Nina agrees go ahead", "@Tab go ahead only if Nina agrees"])
+    assert.equal(planChatIntent(text), "uncertain");
 });
 
 test("chat withdrawal after lock keeps the other attendees and terms, including on retry", async () => {
@@ -966,7 +967,27 @@ test("target resolver refuses duplicate names and conflicting or cross-room link
   );
   assert.equal(mismatch?.invalid, true);
   assert.equal(
-    planChatTarget("@Tab if Nina agrees go ahead for Dinner", roomId, [a]),
-    null,
+    planChatTarget("@Tab if Nina agrees go ahead for Dinner", roomId, [a])?.intent,
+    "uncertain",
   );
+});
+
+
+test("conditional planning replies preserve consent and create no duplicate suggestions", async () => {
+  const { DinnerAgentService } = await import("../../src/lib/dinner/agent/service");
+  now = new Date().toISOString();
+  let p = await cmd(await collecting(), "propose", { terms });
+  p = await decide(p, alice);
+  const agent = new DinnerAgentService(client.db("plans"), dinner, async () => {
+    throw new Error("Uncertain consent must not fall through to generation");
+  });
+  for (const text of ["@Tab maybe", "@Tab if Alice agrees go ahead", "@Tab go ahead only if Alice agrees"]) {
+    const m = await dinner.send(roomId, bob, { clientId: randomUUID(), text });
+    const reply = await agent.respond(bob, { kind: "room", roomId }, m.id);
+    assert.equal(reply.status, "complete");
+    assert.match(reply.text, /isn't locked in/);
+    assert.doesNotMatch(reply.text, /is set|are joining|saved a suggestion/);
+    assert.equal((await plans.get(alice, roomId, p.id)).revision, p.revision);
+    assert.equal((await agent.roomPlanProposals(bob, roomId)).length, 0);
+  }
 });

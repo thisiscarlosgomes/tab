@@ -1,3 +1,4 @@
+import { scenarioDate } from "./scenario-date";
 import { randomUUID } from "node:crypto";
 import { compareOptions } from "@/lib/dinner/plans/model";
 import { dependencies, sessions } from "./state";
@@ -39,7 +40,7 @@ export async function createScenario(second: boolean | "optout" = false) {
     text:
       second === "optout"
         ? `Dinner on ${new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10)} at 7 pm New York time? Vegetarian, $25 each at our imaginary Midtown cafe. Carlos is watching this rehearsal—nothing is being booked.`
-        : "Hey, shall we get vegetarian dinner Friday, November 13? I was thinking 6:30 or 7:30 in the evening, New York time. We can use our imaginary Midtown test cafe—nothing's being booked. Let's find a time and budget that work for the four of us; Carlos is just watching this run.",
+        : `Hey, shall we get vegetarian dinner ${scenarioDate}? I was thinking 6:30 or 7:30 in the evening, New York time. We can use our imaginary Midtown test cafe—nothing's being booked. Let's find a time and budget that work for the four of us; Carlos is just watching this run.`,
   });
   return room.id;
 }
@@ -78,8 +79,8 @@ export async function runScenario(roomId: string) {
         budgetCents: 2500,
         deadline: null,
         slots: [
-          { localStart: "2026-11-13T18:30", localEnd: "2026-11-13T20:00" },
-          { localStart: "2026-11-13T19:30", localEnd: "2026-11-13T21:00" },
+          { localStart: `${scenarioDate}T18:30`, localEnd: `${scenarioDate}T20:00` },
+          { localStart: `${scenarioDate}T19:30`, localEnd: `${scenarioDate}T21:00` },
         ],
       });
       plan = await dependencies.plans.command(organizer(), roomId, plan.id, {
@@ -116,7 +117,7 @@ export async function runScenario(roomId: string) {
       },
     });
     await say(
-      "7:30 works for all four of us. Friday November 13, 7:30–9 pm New York time at our Midtown test cafe, up to $25 each. Check those exact details and confirm for yourself if you're happy.",
+      `7:30 works for all four of us. ${scenarioDate}, 7:30–9 pm New York time at our Midtown test cafe, up to $25 each. Check those exact details and confirm for yourself if you're happy.`,
     );
     scenarioProgress("Collecting four final decisions");
     await runRound(undefined, "decide");
@@ -137,7 +138,7 @@ export async function runScenario(roomId: string) {
       "Unexpected expense side effect",
     );
     await say(
-      "We're set for vegetarian dinner on Friday November 13 at 7:30 pm New York time, up to $25 each at our Midtown test cafe. Maya, Leo, Nina and Owen are all confirmed. This is just our rehearsal, so nothing has been booked.",
+      `We're set for vegetarian dinner on ${scenarioDate} at 7:30 pm New York time, up to $25 each at our Midtown test cafe. Maya, Leo, Nina and Owen are all confirmed. This is just our rehearsal, so nothing has been booked.`,
     );
     scenarioProgress(
       "First run passed · four saved responses, four approvals, one locked plan",

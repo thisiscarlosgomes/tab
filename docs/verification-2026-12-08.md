@@ -1,0 +1,33 @@
+# December 8 verification
+
+## Scope and environment
+
+Production read-only checks used the signed-in account on usetab.app. All financial mutations and multi-person planning rehearsals used the local disposable Mongo database, synthetic identities, and real model calls. No payments or bookings were made. This is a bounded regression session, not a guarantee that every possible conversation or external payment flow works.
+
+## Findings and fixes
+
+- Private agent context omitted draft bills when balances were zero. The deployed fix includes counts and a bounded draft summary for current members. A live production retest correctly identified the existing $2 draft.
+- The expense prompt incorrectly treated words in a display name as membership evidence. Current room member records now define the available participants. Private context includes those IDs only for current members, without another database query.
+- The live fixture could not load agent skills from its working directory. A repository-relative skills symlink restores the production skill files. Scenario dates now move into the future; fixed synthetic persona constraints reject contradictory simulated decisions with a retryable error. Production consent rules are unchanged.
+- Browser review caught a gap in the first planning test: conditional agreement preserved attendance but generated a duplicate suggestion and misleading confirmation wording. Conditional command clarification now reports persisted state without model generation. Regression checks cover response claims and proposal counts, not just plan revision.
+
+## Verified journeys
+
+- Production: Today, room list, Wallet, Activity, Settings, agent settings and recorded conversation report loaded. No browser console errors were observed in those navigations.
+- Production Ask Tab: draft status answer and saved history checked.
+- Disposable bill lifecycle: prepare $10 shared by five current members, save editable draft, rename through chat, cancel through chat, verify canceled state and zero obligations in Money.
+- Bundled planning: changed terms invalidate prior consent and pending rejoin; fresh consent locks revised terms; budget conflict stays unconfirmed; only organizer finalizes; ambiguous messages preserve attendance; repeated requests apply once; empty attendance removes the lock; canceled plans reject rejoin; membership and expenses remain unchanged.
+
+## Limits and next priorities
+
+Historical proposal cards retain their original snapshot after a saved bill is edited or canceled. A clearer link to current state remains a UI improvement. External payment settlement, fresh Privy account onboarding, and comprehensive mobile coverage are outside this session. Existing recorded conversation examples are not a live test runner.
+
+No whole-app 10× speedup is claimed. The performance audit documents specific query and payload reductions. Controlled authenticated page-readiness and reply-latency measurements remain necessary.
+
+## Final live replay
+
+The strengthened nine-check bundle passed in room `02cc7563-8f91-411c-aa68-e03061d3b01e`. Reloading the browser showed both rehearsals canceled, preserved chat membership, accurate conditional clarification, and no duplicate proposal. No browser console errors were captured. The local room requires the disposable server to remain running; it is not a production room.
+
+Responsive verification was attempted, but the browser viewport remained 1280 pixels despite the requested override; no mobile pass is claimed.
+
+Final local gates: 290/290 automated tests, app typecheck and lint, fixture typecheck, production build, and production skill-asset trace all passed. The build used the existing local environment file without exposing its contents. Typecheck was rerun after the build to avoid concurrent regeneration of Next.js type files.

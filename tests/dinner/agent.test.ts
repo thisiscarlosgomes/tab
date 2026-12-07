@@ -2377,16 +2377,18 @@ test("personal context distinguishes zero debt from drafts and hides drafts from
     totalCents: 200, shares: [{ userId: alice.id, cents: 100 }, { userId: bob.id, cents: 100 }],
   });
   const service = agent(async context => {
-    const facts = await context.readContext() as {rooms: { id: string; owe: number; owed: number; savedBillCounts?: {awaitingConfirmation: number}; draftBills?: {id: string; totalUsd: string}[] }[]};
+    const facts = await context.readContext() as {rooms: { id: string; owe: number; owed: number; members?: {userId: string; name: string}[]; savedBillCounts?: {awaitingConfirmation: number}; draftBills?: {id: string; totalUsd: string}[] }[]};
     const target = facts.rooms.find(room => room.id === r.id)!;
     assert.equal(target.owe, 0);
     assert.equal(target.owed, 0);
     if (context.requester?.userId === alice.id) {
       assert.equal(target.savedBillCounts?.awaitingConfirmation, 1);
+      assert.deepEqual(target.members?.map(m => m.userId).sort(), [alice.id, bob.id].sort());
       assert.equal(target.draftBills?.[0].id, draft.id);
       assert.equal(target.draftBills?.[0].totalUsd, "$2.00");
     } else {
       assert.equal(target.savedBillCounts, undefined);
+      assert.equal(target.members, undefined);
       assert.equal(target.draftBills, undefined);
     }
     return "Verified";

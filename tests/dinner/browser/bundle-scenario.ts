@@ -1,3 +1,4 @@
+import { scenarioDate } from "./scenario-date";
 import { randomUUID } from "node:crypto";
 import { dependencies, sessions } from "./state";
 import {
@@ -90,8 +91,8 @@ export async function runBundle(roomId: string) {
       ...extra,
     });
   const terms = (time: string, budget: number) => ({
-    localStart: `2026-11-13T${time}`,
-    localEnd: "2026-11-13T21:00",
+    localStart: `${scenarioDate}T${time}`,
+    localEnd: `${scenarioDate}T21:00`,
     timeZone: "America/New_York",
     location: "Midtown test cafe (simulated)",
     budgetCents: budget,
@@ -105,7 +106,7 @@ export async function runBundle(roomId: string) {
       location: "Midtown test cafe (simulated)",
       budgetCents: budget,
       deadline: null,
-      slots: [{ localStart: "2026-11-13T19:00", localEnd: "2026-11-13T21:00" }],
+      slots: [{ localStart: `${scenarioDate}T19:00`, localEnd: `${scenarioDate}T21:00` }],
     });
     p = await command(p, "publish");
     return command(p, "propose", { terms: terms("19:00", budget) });
@@ -120,7 +121,7 @@ export async function runBundle(roomId: string) {
     check(!labStatus().error, labStatus().error);
     await say(
       maya,
-      "First idea: 7 pm Friday November 13, New York time, $25 each. Let's confirm our own places.",
+      `First idea: 7 pm ${scenarioDate}, New York time, $25 each. Let's confirm our own places.`,
     );
     let a = await create("Dinner A · changing the time", 2500);
     await decide();
@@ -205,7 +206,9 @@ export async function runBundle(roomId: string) {
       "@Tab if Leo agrees go ahead",
       "@Tab can we do later?",
     ]) {
-      await tab(owen, text);
+      const reply = await tab(owen, text);
+      check(!/is set|are joining|saved a suggestion/i.test(reply.result.text), "Ambiguous reply claimed confirmation or created a suggestion");
+      check((await dependencies.agent.roomPlanProposals(owen, roomId)).length === 0, "Ambiguous reply created a duplicate plan proposal");
       check(
         (await get(b)).revision === revision,
         `Ambiguous message changed consent: ${text}`,

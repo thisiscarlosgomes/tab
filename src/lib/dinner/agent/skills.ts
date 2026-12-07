@@ -14,7 +14,7 @@ export const skillCatalog = [
   },
   {
     name: "expense-preparation",
-    version: "1.2",
+    version: "1.3",
     description: "Prepare a proposed split for human review",
   },
   {

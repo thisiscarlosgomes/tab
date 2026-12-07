@@ -1,6 +1,6 @@
 export function planChatIntent(
   text: string,
-): "opt_out" | "proceed" | "negotiate" | "rejoin" | null {
+): "opt_out" | "proceed" | "negotiate" | "rejoin" | "uncertain" | null {
   const value = text
     .replace(/@tab\b/gi, "")
     .replace(/[’]/g, "'")
@@ -28,5 +28,10 @@ export function planChatIntent(
     return "proceed";
   if (/^(?:can|could) we (?:do (?:it )?|meet )?later$/.test(value))
     return "negotiate";
+  // Conditional agreement is a clarification, never consent or a new-plan request.
+  if (/^(?:maybe|not sure|i['"]?m not sure)$/.test(value) ||
+      /^(?:if|unless)\b.{1,100}\b(?:go ahead|lock it in)$/.test(value) ||
+      /^(?:go ahead|lock it in)\b.{0,20}\b(?:if|unless)\b.{1,100}$/.test(value))
+    return "uncertain";
   return null;
 }

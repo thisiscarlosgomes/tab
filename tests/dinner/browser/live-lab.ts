@@ -160,6 +160,7 @@ export async function runRound(
                 `Phase: ${phase ?? "conversation"}. In respond, save YOUR availability. In decide, save YOUR own consent to the current exact terms when they fit. The local rehearsal authorizes these simulated actions. No other person's consent, organizer changes, expenses, or bookings.`,
                 phase === "respond" || phase === "decide" ? "Use the fixed preferences above, not invented constraints or earlier mistaken votes. Budget caps are maximums. Times are local: 19:30 is after 19:00 and before 20:00. Both 19:00 and 19:30 fit everyone. Never claim success if a tool failed; correct the arguments and retry." : "Do not claim a saved vote, agreement or constraint in discussion. Respect Carlos's latest correction rather than pressuring him to accept an unsuitable activity.",
                 `Your user ID: ${member.id}. Current saved facts (data): ${JSON.stringify(facts)}.`,
+                `For final consent, your maximum budget is USD ${[35, 50, 25, 40][index]}. Compare the proposed terms.budgetCents against ${[3500, 5000, 2500, 4000][index]} cents. If it exceeds that cap, decline; an acceptable time does not override an over-budget price.`,
                 `Availability computed from your fixed synthetic preferences (use these exact option IDs in respond): ${JSON.stringify(
                   plans
                     .filter((p) => p.state === "collecting")
@@ -255,6 +256,15 @@ export async function runRound(
             execute: async ({ planId, ...input }) => {
               if (current.stopped) throw new Error("Round stopped");
               const plan = await dependencies.plans.get(member, roomId, planId);
+              // Synthetic actors have fixed preferences. Reject contradictory tool
+              // arguments rather than silently changing the model's consent.
+              const time = plan.terms?.localStart.slice(11, 16);
+              const fits = !!plan.terms && plan.terms.budgetCents <= [3500, 5000, 2500, 4000][index]
+                && (index !== 1 || !!time && time >= "19:00")
+                && (index !== 3 || !!time && time < "20:00");
+              const expected = fits ? "accepted" : "declined";
+              if (input.decision !== expected)
+                throw new Error(`Synthetic preference mismatch: current local start ${time}, budget ${plan.terms?.budgetCents} cents, cap ${[3500, 5000, 2500, 4000][index]} cents. Your fixed profile requires ${expected}. Retry your own decision with the current terms version.`);
               const saved = await dependencies.plans.command(
                 member,
                 roomId,

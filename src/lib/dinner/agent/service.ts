@@ -1363,6 +1363,7 @@ export class DinnerAgentService {
               // A zero balance says nothing about unconfirmed bills. Reuse the
               // financial snapshot, but don't expose room drafts to former members.
               ...(r.members.some(m => m.userId === actor.id) ? {
+                members: r.members.map(m => ({ userId: m.userId, name: m.name })),
                 savedBillCounts: {
                   awaitingConfirmation: drafts.length,
                   awaitingPayment: r.expenses.filter(e => e.status === "confirmed" && e.obligations.some(o => o.status === "outstanding")).length,

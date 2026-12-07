@@ -1,3 +1,4 @@
+import { scenarioDate } from "./scenario-date";
 // Local rehearsal only: real Tab replies, explicit harness organizer actions.
 import { createHash } from "node:crypto";
 import { dependencies, sessions } from "./state";
@@ -47,7 +48,7 @@ export async function runCoordinatorScenario(roomId: string) {
         await round("chat");
         await tab(
           "prepare",
-          "@Tab can you prepare our vegetarian dinner plan? Friday November 13, 2026, at the imaginary Midtown test cafe, America/New_York time. Options are 6:30–8 pm or 7:30–9 pm, up to $25 each. Include Maya, Leo, Nina and Owen only; Carlos is watching. Nothing is being booked.",
+          `@Tab can you prepare our vegetarian dinner plan? ${scenarioDate}, at the imaginary Midtown test cafe, America/New_York time. Options are 6:30–8 pm or 7:30–9 pm, up to $25 each. Include Maya, Leo, Nina and Owen only; Carlos is watching. Nothing is being booked.`,
         );
       }
       const proposals = await dependencies.agent.roomPlanProposals(
@@ -106,7 +107,7 @@ export async function runCoordinatorScenario(roomId: string) {
       );
       const best = compareOptions(plan)[0];
       check(
-        best.localStart === "2026-11-13T19:30" && best.works === 4,
+        best.localStart === `${scenarioDate}T19:30` && best.works === 4,
         "Votes did not converge on 7:30",
       );
       plan = await dependencies.plans.command(organizer(), roomId, plan.id, {
@@ -155,8 +156,8 @@ export async function runCoordinatorScenario(roomId: string) {
         clientId: id("change"),
         expectedRevision: plan.revision,
         terms: {
-          localStart: "2026-11-13T19:00",
-          localEnd: "2026-11-13T20:30",
+          localStart: `${scenarioDate}T19:00`,
+          localEnd: `${scenarioDate}T20:30`,
           timeZone: plan.timeZone,
           location: plan.location,
           budgetCents: 2500,

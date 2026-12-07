@@ -25,6 +25,7 @@ export async function handlePlanChatAction(
   const candidates = target.explicit
     ? all.filter((p) => target.ids.includes(p.id))
     : all.filter((p) => ["confirming", "confirmed"].includes(p.state));
+  if (!candidates.length && intent === "uncertain" && !target.explicit) return null;
   if (!candidates.length)
     return target.explicit
       ? "I couldn't find that plan in this room. Please use its current details link."
@@ -35,6 +36,8 @@ export async function handlePlanChatAction(
     return `That plan is ${candidates[0].state} and can't be changed by this request. The other plans haven't changed.`;
   let plan = candidates[0];
   const link = `/app/rooms/${room.id}?view=plan&plan=${plan.id}`;
+  if (intent === "uncertain")
+    return `I haven’t changed your attendance or created another plan. ${planningStatusReply("all set", { plans: [planningFacts(plan, room.members)], hasMore: false })} Do you want to join on these details, or are you still deciding?`;
   if (intent === "negotiate")
     return `Would you like a later option, or should the others go ahead without you? You’re still invited. ${link}`;
   // A delayed/retried request cannot apply to terms proposed after the message.
