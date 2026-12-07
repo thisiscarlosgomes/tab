@@ -38,3 +38,7 @@ Neither query scan ratios nor index command counts imply a 10× whole-app speedu
 Logs contain only the fixed scope/outcome values and numeric durations, never messages, account/room IDs, tool inputs, or exception details. Logging errors cannot fail a saved reply. Request timings continue to cover service startup, authentication and identity separately.
 
 Runner capability timings add `capabilityCalls`, `capabilityWall` (union of overlapping application calls, including failed calls and tool audit writes), and `generationOther` (generationWithTools minus capabilityWall). These cover runner-invoked application capabilities, not provider-side tools or burst classification. The remainder includes provider/network wait and local orchestration; it is not pure model compute. The original text callback remains synchronous and unwrapped.
+
+## December 8 correctness finding
+
+Live read-only verification found a zero-balance room with an unconfirmed $2 bill incorrectly described as having no bills awaiting confirmation. Private initial context contained balances but no draft status. Reuse the already loaded financial snapshot to include saved-bill counts and at most ten draft summaries, with an explicit truncation flag. Draft details are included only for current members; former members retain the existing obligation-only context. Counts exclude unsaved proposals and the context directs the agent to read_room for those. This adds no database query.

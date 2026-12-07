@@ -1354,14 +1354,29 @@ export class DinnerAgentService {
           await active();
           const rooms = await this.dinner.financialRooms(actor);
           return {
-            rooms: rooms.map((r) => ({
+            rooms: rooms.map((r) => {
+              const drafts = r.expenses.filter(e => e.status === "draft");
+              return {
               id: r.id,
               name: r.name,
               ...totals(r, actor.id),
-            })),
+              // A zero balance says nothing about unconfirmed bills. Reuse the
+              // financial snapshot, but don't expose room drafts to former members.
+              ...(r.members.some(m => m.userId === actor.id) ? {
+                savedBillCounts: {
+                  awaitingConfirmation: drafts.length,
+                  awaitingPayment: r.expenses.filter(e => e.status === "confirmed" && e.obligations.some(o => o.status === "outstanding")).length,
+                },
+                draftBills: drafts.slice(-10).map(e => ({
+                  id: e.id, description: e.description, totalUsd: usd(e.totalCents), status: "awaiting_confirmation",
+                })),
+                hasMoreDraftBills: drafts.length > 10,
+              } : {}),
+              };
+            }),
             pendingOutside: pendingOutside(rooms, actor.id),
             notice:
-              "Your obligations only, not available cash. No connected financial execution.",
+              "Balances are your obligations only, not available cash. Zero balances do not mean no draft bills. savedBillCounts cover saved bills only, not unsaved review proposals. Use read_room for room details or pending reviews; disclose hasMoreDraftBills. No connected financial execution.",
           };
         },
         preparePlan: async (raw) => {

@@ -2368,3 +2368,32 @@ test("personal generation reads history without loading dashboard proposals", as
   assert.ok(!reads.includes("dinner-agent-plan-proposals"));
   assert.equal((await service.session(alice)).messages.length, 31);
 });
+
+
+test("personal context distinguishes zero debt from drafts and hides drafts from former members", async () => {
+  const r = await joined();
+  const draft = await dinner.draft(r.id, alice, {
+    clientId: randomUUID(), description: "Zero-debt draft", payerId: alice.id,
+    totalCents: 200, shares: [{ userId: alice.id, cents: 100 }, { userId: bob.id, cents: 100 }],
+  });
+  const service = agent(async context => {
+    const facts = await context.readContext() as {rooms: { id: string; owe: number; owed: number; savedBillCounts?: {awaitingConfirmation: number}; draftBills?: {id: string; totalUsd: string}[] }[]};
+    const target = facts.rooms.find(room => room.id === r.id)!;
+    assert.equal(target.owe, 0);
+    assert.equal(target.owed, 0);
+    if (context.requester?.userId === alice.id) {
+      assert.equal(target.savedBillCounts?.awaitingConfirmation, 1);
+      assert.equal(target.draftBills?.[0].id, draft.id);
+      assert.equal(target.draftBills?.[0].totalUsd, "$2.00");
+    } else {
+      assert.equal(target.savedBillCounts, undefined);
+      assert.equal(target.draftBills, undefined);
+    }
+    return "Verified";
+  });
+  const source = await service.personalSend(alice, {clientId: randomUUID(), text: "Which bills await confirmation?"});
+  await service.respond(alice, {kind: "personal"}, source.id);
+  await dinner.removeMember(r.id, alice, bob.id, randomUUID());
+  const other = await service.personalSend(bob, {clientId: randomUUID(), text: "Which bills await confirmation?"});
+  await service.respond(bob, {kind: "personal"}, other.id);
+});
