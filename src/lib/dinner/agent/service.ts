@@ -1,4 +1,4 @@
-import { createAgentTiming, type AgentTiming } from "./timing";
+import { createAgentTiming, timeAgentCapabilities, type AgentTiming } from "./timing";
 import { visibleSessionProposals } from "./publication-visibility";
 import { relevantOlderMessages } from "./history-evidence";
 import { personalActionReply } from "./personal-actions";
@@ -1438,7 +1438,7 @@ export class DinnerAgentService {
       };
       const personalReply = scope.kind === "personal" ? await personalActionReply(this.dinner, actor, request?.text ?? "", sourceId, active, async () => (await this.session(actor)).proposals) : null;
       timing.phase("generationWithTools");
-      const generated = personalReply ?? planActionReply ?? (billTask?.status === "cancelled" ? "Cancelled this draft." : await this.runner(context));
+      const generated = personalReply ?? planActionReply ?? (billTask?.status === "cancelled" ? "Cancelled this draft." : await this.runner(timeAgentCapabilities(context, timing)));
       timing.phase("persistence");
       const text =
         plainAssistantText(preparedPlan ? planPreparationReply(preparedPlan) : generated).trim() ||

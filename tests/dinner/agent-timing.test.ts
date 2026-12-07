@@ -26,3 +26,22 @@ test("diagnostics failure cannot change reply success", () => {
   const timing = createAgentTiming(() => { throw new Error("logging unavailable"); });
   assert.doesNotThrow(() => timing.finish("returned"));
 });
+
+
+test("overlapping capabilities count wall time once and include failures", async () => {
+  let clock = 0;
+  let report: Record<string, number> = {};
+  const timing = createAgentTiming(value => { report = value; }, () => clock);
+  timing.phase("generationWithTools");
+  let release!: () => void;
+  const first = timing.capability(() => new Promise<void>(resolve => { release = resolve; }));
+  clock = 10;
+  await assert.rejects(timing.capability(async () => { clock = 30; throw new Error("private error"); }));
+  clock = 40; release(); await first;
+  clock = 100; timing.phase("persistence");
+  clock = 110; timing.finish("returned");
+  assert.equal(report.capabilityCalls, 2);
+  assert.equal(report.capabilityWall, 40);
+  assert.equal(report.generationOther, 60);
+  assert.equal(report.total, 110);
+});
