@@ -8,12 +8,12 @@ export async function personalActionReply(dinner: DinnerService, actor: Actor, t
   const query = (roomId ? text.replace(/^\s*@?tab[,:]?\s+/i, "") : text).trim().replace(/[?.!]+$/, "").replace(/^(?:can|could|would) you (?:please )?/i, "");
   const roomsIntent = /^(?:(?:please )?(?:list|show)(?: me)? (?:all )?(?:my |the )?rooms|what rooms (?:am i in|do i have))$/i.test(query);
   const billsIntent = /^(?:(?:please )?(?:list|show)(?: me)? (?:all )?(?:my |the )?(?:pending )?bills|what(?:'s| is) (?:still )?pending|which bills are pending)$/i.test(query);
-  const rename = query.match(/^(?:please )?rename (?:the |my )?(?:bill |draft )?(.+?) to ["“](.+)["”]$/i);
-  const total = query.match(/^(?:please )?(?:change|set) (?:the |my )?(?:bill |draft )?(.+?) total to \$(\d+(?:\.\d{1,2})?)(?:[, ]+split equally)?$/i);
-  const payer = query.match(/^(?:please )?change (?:the )?payer for (?:the |my )?(?:bill |draft )?(.+?) to (.+)$/i);
+  const rename = query.match(/^(?:please )?rename (.+?) to ["“](.+)["”]$/i);
+  const total = query.match(/^(?:please )?(?:change|set) (.+?) total to \$(\d+(?:\.\d{1,2})?)(?:[, ]+split equally)?$/i);
+  const payer = query.match(/^(?:please )?change (?:the )?payer for (.+?) to (.+)$/i);
   const edit = rename ?? total ?? payer;
-  const confirm = query.match(/^(?:please )?confirm (?:the |my )?(?:draft |bill )?(.+?)(?: bill| draft)?$/i);
-  const cancel = query.match(/^(?:please )?cancel (?:the |my )?(?:draft |bill )?(.+?)(?: bill| draft)?$/i);
+  const confirm = query.match(/^(?:please )?confirm (.+?)$/i);
+  const cancel = query.match(/^(?:please )?cancel (.+?)$/i);
   if (((roomsIntent || billsIntent) && roomId) || (!roomsIntent && !billsIntent && !cancel && !confirm && !edit)) return null;
   await active();
   const rooms = (roomId ? [await dinner.memberRoom(roomId, actor)] : await dinner.financialRooms(actor)).filter(r => r.members.some(m => m.userId === actor.id));
@@ -27,8 +27,22 @@ export async function personalActionReply(dinner: DinnerService, actor: Actor, t
     lines.push(...pendingReviews.map(p => `${p.fields.description} — ${usd(p.fields.totalCents)}, awaiting your review; not saved as a bill yet.`));
     return lines.length ? lines.join(" ") : pending ? "No pending bills or reviews in your rooms." : "No bills or pending reviews in your rooms.";
   }
-  const name = (edit ?? cancel ?? confirm)![1].replace(/^["“']|["”']$/g, "").trim().toLocaleLowerCase();
-  const matches = bills.filter(({expense}) => expense.description.toLocaleLowerCase() === name || expense.id === name);
+  const target = (edit ?? cancel ?? confirm)![1].trim().toLocaleLowerCase();
+  const unquote = (value: string) => value.replace(/^["“']|["”']$/g, "").trim();
+  // Literal names take precedence over optional conversational decorations.
+  const names = [target, target.replace(/^(?:the |my )/, "")];
+  names.push(...names.map(name => name.replace(/^(?:bill |draft )/, "").replace(/(?: bill| draft)$/, "")));
+  let matches: typeof bills = [];
+  for (const candidate of [...new Set(names.map(unquote))]) {
+    const byId = bills.filter(({expense}) => expense.id === candidate);
+    if (byId.length) { matches = byId; break; }
+    const byName = bills.filter(({expense}) => expense.description.toLocaleLowerCase() === candidate);
+    if (byName.length) {
+      const current = byName.filter(({expense}) => expense.status !== "cancelled");
+      matches = current.length ? current : byName;
+      break;
+    }
+  }
   // Leave planning consent and unfinished bill-task commands to their own handlers.
   if (roomId && matches.length === 0) return null;
   if (matches.length !== 1) return matches.length ? "More than one bill has that name. Send its bill ID so I change the right one." : "Which saved bill do you mean? Send its exact name or bill ID.";

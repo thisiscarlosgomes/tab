@@ -2137,3 +2137,45 @@ test("a stale conversational bill command aborts the bill change and its audit r
   assert.deepEqual(after.messages,before.messages);
   assert.equal(after.revision,before.revision);
 });
+
+test("bill commands preserve literal bill names and distinguish a replacement from cancelled history", async () => {
+  const r = await joined();
+  const {roomId,...fields} = expense(r.id);
+  const service = agent(async () => "No action performed by model");
+  const ask = async (text:string) => {
+    const m=await service.personalSend(alice,{clientId:randomUUID(),text});
+    return (await service.respond(alice,{kind:"personal"},m.id)).text;
+  };
+  const original = await dinner.draft(roomId,alice,{...fields,description:"Electric bill",clientId:randomUUID()});
+  assert.match(await ask('cancel Electric bill'),/Cancelled Electric bill/);
+  assert.equal((await dinner.memberRoom(r.id,alice)).expenses[0].status,"cancelled");
+  const replacement = await dinner.draft(roomId,alice,{...fields,description:"Electric bill",clientId:randomUUID()});
+  assert.match(await ask('confirm Electric bill'),/Confirmed Electric bill/);
+  const saved=await dinner.memberRoom(r.id,alice);
+  assert.equal(saved.expenses.find(e=>e.id===original.id)?.status,"cancelled");
+  assert.equal(saved.expenses.find(e=>e.id===replacement.id)?.status,"confirmed");
+});
+
+ test("bill target resolution preserves literal prefixes, IDs and active ambiguity", async () => {
+  const r = await joined();
+  const {roomId,...fields} = expense(r.id);
+  const service = agent(async () => "No action performed by model");
+  const ask = async (text:string) => {
+    const m=await service.personalSend(alice,{clientId:randomUUID(),text});
+    return (await service.respond(alice,{kind:"personal"},m.id)).text;
+  };
+  const create = (description:string) => dinner.draft(roomId,alice,{...fields,description,clientId:randomUUID()});
+  const literal = await create("Bill dinner draft");
+  await create("dinner");
+  assert.match(await ask('cancel "Bill dinner draft"'),/Cancelled Bill dinner draft/);
+  assert.match(await ask(`confirm ${literal.id}`),/was cancelled/);
+  const replacement = await create("Bill dinner draft");
+  assert.match(await ask('rename Bill dinner draft to "Electric bill"'),/Updated Electric bill/);
+  await create("Electric bill");
+  assert.match(await ask('cancel Electric bill'),/More than one bill/);
+  assert.match(await ask(`confirm ${replacement.id}`),/Confirmed Electric bill/);
+  const saved = await dinner.memberRoom(r.id,alice);
+  assert.equal(saved.expenses.find(e=>e.description==="dinner")?.status,"draft");
+  assert.equal(saved.expenses.find(e=>e.id===literal.id)?.status,"cancelled");
+  assert.equal(saved.expenses.filter(e=>e.description==="Electric bill" && e.status==="draft").length,1);
+});
