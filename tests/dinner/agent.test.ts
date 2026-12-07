@@ -2274,3 +2274,19 @@ test("token-limited replies omit unfinished tails and explicitly offer continuat
   assert.equal(finishAssistantText('An unfinished first sentence',true),'There’s more to cover. Ask me to continue.');
   assert.equal(finishAssistantText('Bring water. Enjoy!'),'Bring water. Enjoy!');
 });
+
+for (const gap of [23,24]) test(`personal context includes exactly the latest 25 messages (${gap} intervening turns)`, async () => {
+  const service = agent(async context => {
+    assert.equal(context.conversation.length,25);
+    assert.equal(context.conversation.some(m=>m.content==='Earlier reference: Orchid boundary'),gap===23);
+    assert.equal(context.conversation.at(-1)?.content,'What was my earlier reference?');
+    assert.ok(!context.conversation.some(m=>m.content==='Future update'));
+    assert.equal(context.searchRoomHistory,undefined);
+    return 'Boundary checked';
+  });
+  await service.personalSend(alice,{clientId:randomUUID(),text:'Earlier reference: Orchid boundary'});
+  for(let i=0;i<gap;i++) await service.personalSend(alice,{clientId:randomUUID(),text:`Intervening message ${i}`});
+  const source=await service.personalSend(alice,{clientId:randomUUID(),text:'What was my earlier reference?'});
+  await service.personalSend(alice,{clientId:randomUUID(),text:'Future update'});
+  await service.respond(alice,{kind:'personal'},source.id);
+});
