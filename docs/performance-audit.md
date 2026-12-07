@@ -28,3 +28,9 @@ Tests cover concurrent initialization, failed initialization recovery, retained 
 ## Measurement limits
 
 Neither query scan ratios nor index command counts imply a 10× whole-app speedup. Compare authenticated navigation, first useful data, first response delta, and completed reply separately. Control dataset size, deployment region, warm/cold state, and network conditions. Use request timing headers and production slow-response logs; keep messages, tokens and account identifiers out of diagnostic payloads.
+
+## Agent phase diagnostics
+
+`Dinner agent timing` records one live reply attempt using a monotonic clock: context/history and lease acquisition, routing, preparation (including notes and local actions), generationWithTools, persistence, total, and optional firstDelta. First delta means the server emitted text to its callback, not confirmed browser receipt. Room burst grouping/quiet time occurs before this attempt and is excluded. Generation includes tool execution and provider time; it is not a pure model benchmark. Reused replies may only record context. Outcome `returned` means the method returned; it does not independently prove delivery. Failed attempts record elapsed work too.
+
+Logs contain only the fixed scope/outcome values and numeric durations, never messages, account/room IDs, tool inputs, or exception details. Logging errors cannot fail a saved reply. Request timings continue to cover service startup, authentication and identity separately.

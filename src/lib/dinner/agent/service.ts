@@ -1,3 +1,4 @@
+import { createAgentTiming, type AgentTiming } from "./timing";
 import { visibleSessionProposals } from "./publication-visibility";
 import { relevantOlderMessages } from "./history-evidence";
 import { personalActionReply } from "./personal-actions";
@@ -768,6 +769,28 @@ export class DinnerAgentService {
     onDelta?: (text: string) => void,
     burst?: Burst,
   ) {
+    const timing = createAgentTiming((durations, outcome) => {
+      if (this.runner === runTabAgent)
+        console.info("Dinner agent timing", JSON.stringify({ scope: scope.kind, outcome, ...durations }));
+    });
+    let outcome: "returned" | "failed" = "failed";
+    try {
+      const result = await this.respondTimed(actor, scope, sourceId, timing,
+        onDelta ? text => { if (text) timing.firstDelta(); onDelta(text); } : undefined, burst);
+      outcome = "returned";
+      return result;
+    } finally {
+      timing.finish(outcome);
+    }
+  }
+  private async respondTimed(
+    actor: Actor,
+    scope: AgentScope,
+    sourceId: string,
+    timing: AgentTiming,
+    onDelta?: (text: string) => void,
+    burst?: Burst,
+  ) {
     await this.ready;
     let conversation: AgentContext["conversation"];
     let coordination: Coordination | undefined;
@@ -998,6 +1021,7 @@ export class DinnerAgentService {
         fail(409, "Agent run was superseded. Refresh safely.");
     };
     try {
+      timing.phase("routing");
       if (this.runner === runTabAgent && scope.kind === "room" && request && isLocalRoomReply(request.text)) {
         action = "lookup";
         addressedReceipt = undefined;
@@ -1047,6 +1071,7 @@ export class DinnerAgentService {
       if (smartBillContext && (!action || action === "create" || action === "continue"))
         conversation.push({ role: "user", content: smartBillContext });
       if (action && !["create", "continue", "receipt", "edit"].includes(action)) smartFollowup = false;
+      timing.phase("preparation");
       const memory = (await this.note(actor, scope, "memory")).value.text;
       const agreements =
         scope.kind === "room"
@@ -1412,7 +1437,9 @@ export class DinnerAgentService {
         },
       };
       const personalReply = scope.kind === "personal" ? await personalActionReply(this.dinner, actor, request?.text ?? "", sourceId, active, async () => (await this.session(actor)).proposals) : null;
+      timing.phase("generationWithTools");
       const generated = personalReply ?? planActionReply ?? (billTask?.status === "cancelled" ? "Cancelled this draft." : await this.runner(context));
+      timing.phase("persistence");
       const text =
         plainAssistantText(preparedPlan ? planPreparationReply(preparedPlan) : generated).trim() ||
         "I have no verified update. Open Money to review the recorded facts.";
