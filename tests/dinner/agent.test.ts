@@ -2399,3 +2399,23 @@ test("personal context distinguishes zero debt from drafts and hides drafts from
   const other = await service.personalSend(bob, {clientId: randomUUID(), text: "Which bills await confirmation?"});
   await service.respond(bob, {kind: "personal"}, other.id);
 });
+
+
+test("exact private room-list questions use summaries without financial reads or generation", async () => {
+  const r = await joined();
+  const { personalActionReply } = await import("../../src/lib/dinner/agent/personal-actions");
+  let summaries = 0;
+  const read = dinner.list.bind(dinner);
+  const service = Object.create(dinner) as typeof dinner;
+  service.list = async actor => { summaries++; return read(actor); };
+  service.financialRooms = async () => { throw new Error("Room names do not need financial records"); };
+  for (const text of ["List my rooms", "Which rooms am I in?", "Could you show my rooms?"]) {
+    const reply = await personalActionReply(service, alice, text, randomUUID(), async () => {});
+    assert.match(reply!, new RegExp(r.name));
+  }
+  assert.equal(summaries, 3);
+  for (const text of ["Which rooms am I in and what do I owe?", "Which rooms should I create?", "Don't list my rooms"]) {
+    assert.equal(await personalActionReply(service, alice, text, randomUUID(), async () => {}), null);
+  }
+  assert.equal(summaries, 3);
+});

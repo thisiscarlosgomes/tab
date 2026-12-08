@@ -166,9 +166,10 @@ export function PersonalAgent() {
               role="log"
               aria-label="Your saved Tab conversation"
             >
-              {view.messages.length || view.proposals.length ? (
-                chatTimeline(view.messages, view.proposals).map((entry) => {
+              {view.messages.length || view.proposals.length || view.planProposals.length ? (
+                chatTimeline(view.messages, view.proposals, view.planProposals).map((entry) => {
                   if (entry.kind === "proposal") return <AgentCards key={`proposal:${entry.id}`} proposals={[entry.proposal]} refresh={refresh} />;
+                  if (entry.kind === "plan-proposal") return <PlanProposalCards key={`plan:${entry.id}`} proposals={[entry.proposal]} allProposals={view.planProposals} />;
                   const m = entry.message;
                   return (
                   <ChatMessage
@@ -267,7 +268,6 @@ export function PersonalAgent() {
               </button>
             </form>
           </section>
-          <PlanProposalCards proposals={view.planProposals} />
         </div>
       </div>
     </div>

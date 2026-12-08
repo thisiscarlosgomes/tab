@@ -29,3 +29,21 @@ test("cards follow creation time despite reverse API order and status changes", 
     ["first", "second"],
   );
 });
+
+
+test("personal plan suggestions stay at their creation point before later replies", () => {
+  const plan = { id: "plan", createdAt: at(2) } as import("../../src/lib/dinner/agent/plan-proposals").PlanProposal;
+  const timeline = chatTimeline([
+    { id: "request", createdAt: at(1) },
+    { id: "reply", createdAt: at(3) },
+  ], [proposal("bill", 4)], [plan]);
+  assert.deepEqual(timeline.map(e => [e.id, e.kind]), [
+    ["request", "message"], ["plan", "plan-proposal"], ["reply", "message"], ["bill", "proposal"],
+  ]);
+});
+
+
+test("different proposal kinds have stable ordering when timestamps tie", () => {
+  const plan = { id: "a-plan", createdAt: at(2) } as import("../../src/lib/dinner/agent/plan-proposals").PlanProposal;
+  assert.deepEqual(chatTimeline([{ id: "message", createdAt: at(2) }], [proposal("z-bill", 2)], [plan]).map(e => e.id), ["message", "a-plan", "z-bill"]);
+});

@@ -6,7 +6,7 @@ import type { DinnerService } from "../service";
 /** Common read intents and explicit uniquely named bill cancellation need no model. */
 export async function personalActionReply(dinner: DinnerService, actor: Actor, text: string, requestId: string, active: () => Promise<void>, reviews: () => Promise<Proposal[]> = async () => [], roomId?: string, validateRoom?: (room: Room) => void) {
   const query = (roomId ? text.replace(/^\s*@?tab[,:]?\s+/i, "") : text).trim().replace(/[?.!]+$/, "").replace(/^(?:can|could|would) you (?:please )?/i, "");
-  const roomsIntent = /^(?:(?:please )?(?:list|show)(?: me)? (?:all )?(?:my |the )?rooms|what rooms (?:am i in|do i have))$/i.test(query);
+  const roomsIntent = /^(?:(?:please )?(?:list|show)(?: me)? (?:all )?(?:my |the )?rooms|(?:what|which) rooms (?:am i in|do i have))$/i.test(query);
   const billsIntent = /^(?:(?:please )?(?:list|show)(?: me)? (?:all )?(?:my |the )?(?:pending )?bills|what(?:'s| is) (?:still )?pending|which bills are pending)$/i.test(query);
   const rename = query.match(/^(?:please )?rename (.+?) to ["“](.+)["”]$/i);
   const total = query.match(/^(?:please )?(?:change|set) (.+?) total to \$(\d+(?:\.\d{1,2})?)(?:[, ]+split equally)?$/i);
@@ -16,8 +16,11 @@ export async function personalActionReply(dinner: DinnerService, actor: Actor, t
   const cancel = query.match(/^(?:please )?cancel (.+?)$/i);
   if (((roomsIntent || billsIntent) && roomId) || (!roomsIntent && !billsIntent && !cancel && !confirm && !edit)) return null;
   await active();
+  if (roomsIntent) {
+    const { rooms } = await dinner.list(actor);
+    return rooms.length ? `Your rooms: ${rooms.map(r => r.name).join(", ")}.` : "You haven't joined any rooms yet.";
+  }
   const rooms = (roomId ? [await dinner.memberRoom(roomId, actor)] : await dinner.financialRooms(actor)).filter(r => r.members.some(m => m.userId === actor.id));
-  if (roomsIntent) return rooms.length ? `Your rooms: ${rooms.map(r => r.name).join(", ")}.` : "You haven't joined any rooms yet.";
   const bills = rooms.flatMap(room => room.expenses.map(expense => ({room, expense})));
   if (billsIntent) {
     const pending = /pending/i.test(query);

@@ -42,3 +42,11 @@ Runner capability timings add `capabilityCalls`, `capabilityWall` (union of over
 ## December 8 correctness finding
 
 Live read-only verification found a zero-balance room with an unconfirmed $2 bill incorrectly described as having no bills awaiting confirmation. Private initial context contained balances but no draft status. Reuse the already loaded financial snapshot to include saved-bill counts and at most ten draft summaries, with an explicit truncation flag. Draft details are included only for current members; former members retain the existing obligation-only context. Counts exclude unsaved proposals and the context directs the agent to read_room for those. This adds no database query.
+
+## December 8 follow-up
+
+Exact private room-list requests now use the existing authorized summary query instead of loading financial records. “Which rooms am I in?” joins the existing explicit room-list commands; compound, negative, and recommendation questions still fall through to normal interpretation. No model change or cross-request cache was introduced. Regression checks forbid financial reads on this path and preserve fallback for broader requests.
+
+A preceding production room lookup through generation took 3,456 ms within the reply service: first delta 2,600 ms, generation with tools 2,926 ms, capability wall time 352 ms. This is one observation, not a percentile or controlled before/after comparison.
+
+At a verified 390px viewport, an old private plan suggestion below the composer squeezed the conversation. Plan suggestions now join the chronological scrolling thread, retaining full-list revision labels. Local mobile chat, navigation and Wallet checks showed no horizontal overflow or console errors. Keyboard behavior on physical devices remains untested.
