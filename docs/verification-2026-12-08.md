@@ -20,7 +20,7 @@ Production read-only checks used the signed-in account on usetab.app. All financ
 
 ## Limits and next priorities
 
-Historical proposal cards retain their original snapshot after a saved bill is edited or canceled. A clearer link to current state remains a UI improvement. External payment settlement, fresh Privy account onboarding, and comprehensive mobile coverage are outside this session. Existing recorded conversation examples are not a live test runner.
+Follow-up: private saved-bill proposals now render a short message identifying the original proposal and linking to current Money details. Original amounts, shares and draft status are no longer presented as current. Unsaved proposals retain review controls; room cards still use the live room ledger. This adds no API or database reads. External payment settlement, fresh Privy account onboarding, and comprehensive mobile coverage are outside this session. Existing recorded conversation examples are not a live test runner.
 
 No whole-app 10× speedup is claimed. The performance audit documents specific query and payload reductions. Controlled authenticated page-readiness and reply-latency measurements remain necessary.
 
@@ -31,3 +31,5 @@ The strengthened nine-check bundle passed in room `02cc7563-8f91-411c-aa68-e0306
 Responsive verification was attempted, but the browser viewport remained 1280 pixels despite the requested override; no mobile pass is claimed.
 
 Final local gates: 290/290 automated tests, app typecheck and lint, fixture typecheck, production build, and production skill-asset trace all passed. The build used the existing local environment file without exposing its contents. Typecheck was rerun after the build to avoid concurrent regeneration of Next.js type files.
+
+Follow-up validation: 291 automated tests passed. The final naming copy passed its focused regression; lint and production build passed. Live disposable browser check prepared Coffee check ($10 / five members), saved it, verified the compact link, canceled it through chat, and followed the link to the canceled bill with zero obligations. No browser console errors were captured. The first build failed from local disk exhaustion; clearing generated build caches allowed the clean rebuild to pass.

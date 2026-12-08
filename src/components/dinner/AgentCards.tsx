@@ -69,6 +69,18 @@ export function AgentCards({
           ? room?.expenses.find((e) => e.id === p.appliedExpenseId)
           : undefined;
         if (saved?.status === "cancelled" && saved.deletedAt) return null;
+        // Private chat has the proposal snapshot, not the current ledger record.
+        // Once saved, link to live details instead of presenting stale draft facts.
+        if (!room && p.appliedExpenseId) return (
+          <article className="dinner-agent-proposal" key={p.id}>
+            <p>
+              {p.correctionOf ? "Correction" : "Bill"} saved from “{p.fields.description}”.{" "}
+              <Link href={`/app/rooms/${p.roomId}?view=money`}>
+                View current details in Money ↗
+              </Link>
+            </p>
+          </article>
+        );
         const fields = saved ?? p.fields;
         const members = room?.members ?? p.members;
         const confirmed = saved?.status === "confirmed";
