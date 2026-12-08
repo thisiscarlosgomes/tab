@@ -268,3 +268,59 @@ test("plan header follows proposed terms instead of the original budget and venu
   assert.equal(screen.queryByText(/\$20\.00/), null);
   assert.match(screen.getByRole("heading", { name: "Revised dinner" }).parentElement!.textContent!, /New cafe.*\$22\.00/);
 });
+
+
+test("withdrawn participants request rejoin and only organizer approval restores attendance", async () => {
+  let plan = await plans.create(alice, room.id, {
+    clientId: randomUUID(),
+    title: "Friday dinner",
+    participantIds: [alice.id, bob.id],
+    timeZone: "UTC",
+    location: "Cafe",
+    budgetCents: 2500,
+    deadline: null,
+    slots: [{ localStart: "2035-01-04T19:30", localEnd: "2035-01-04T21:00" }],
+  });
+  plan = await plans.command(alice, room.id, plan.id, {
+    action: "publish",
+    clientId: randomUUID(),
+    expectedRevision: plan.revision,
+  });
+  plan = await plans.command(alice, room.id, plan.id, {
+    action: "propose",
+    clientId: randomUUID(),
+    expectedRevision: plan.revision,
+    terms: {
+      localStart: "2035-01-04T19:30",
+      localEnd: "2035-01-04T21:00",
+      timeZone: "UTC",
+      location: "Cafe",
+      budgetCents: 2500,
+    },
+  });
+  for (const actor of [alice, bob])
+    plan = await plans.command(actor, room.id, plan.id, {
+      action: "decide",
+      clientId: randomUUID(),
+      termsVersion: plan.termsVersion,
+      expectedDecisionVersion: 0,
+      decision: "accepted",
+    });
+
+  plan = await plans.command(bob, room.id, plan.id, {
+    action: "withdraw", clientId: randomUUID(), termsVersion: plan.termsVersion,
+    expectedDecisionVersion: plan.decisions.find(d => d.userId === bob.id)!.version,
+  });
+  const participantView = render(<Harness initial={plan} actor={bob} />);
+  assert.equal(screen.queryByRole("button", { name: "Approve rejoin requests" }), null);
+  fireEvent.click(screen.getByRole("button", { name: "Accept details and ask to rejoin" }));
+  await screen.findByText(/Asked to rejoin · awaiting organizer/);
+  let saved = (await plans.list(alice, room.id))[0];
+  assert.deepEqual(saved.confirmedIds, [alice.id]);
+  participantView.unmount();
+  render(<Harness initial={saved} actor={alice} />);
+  fireEvent.click(screen.getByRole("button", { name: "Approve rejoin requests" }));
+  await screen.findByText("Going: Alice, Bob");
+  saved = (await plans.list(alice, room.id))[0];
+  assert.deepEqual(saved.confirmedIds, [alice.id, bob.id]);
+});

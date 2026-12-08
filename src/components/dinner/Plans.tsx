@@ -885,6 +885,8 @@ export function PlanCard({
     )
     .map((d) => d.userId);
   const closed = ["completed", "cancelled"].includes(plan.state);
+  const myDecision = plan.decisions.find((d) => d.userId === me?.id);
+  const pendingRejoins = accepted.filter((id) => !plan.confirmedIds.includes(id));
   const command = (action: string) =>
     void send({ action, expectedRevision: plan.revision });
   async function download() {
@@ -1223,9 +1225,25 @@ export function PlanCard({
           )}
         </div>
       )}
+      {plan.state === "confirmed" && participant && myDecision?.decision === "declined" && (
+        <div className="dinner-card soft">
+          <p>Want to join again? Review the agreed details above. The organizer must approve your request.</p>
+          <button disabled={busy} onClick={() => void send({
+            action: "request_rejoin",
+            termsVersion: plan.termsVersion,
+            expectedDecisionVersion: myDecision.version,
+          })}>Accept details and ask to rejoin</button>
+        </div>
+      )}
+      {plan.state === "confirmed" && owner && pendingRejoins.length > 0 && (
+        <div className="dinner-card soft">
+          <p>Asked to rejoin: {pendingRejoins.map(name).join(", ")}. They accepted the current details.</p>
+          <button disabled={busy} onClick={() => command("approve_rejoins")}>Approve rejoin requests</button>
+        </div>
+      )}
       {plan.state === "confirmed" &&
         me &&
-        plan.confirmedIds.includes(me.id) && (
+        (plan.confirmedIds.includes(me.id) || pendingRejoins.includes(me.id)) && (
           <div className="dinner-card soft">
             {withdrawReview ? (
               <>
