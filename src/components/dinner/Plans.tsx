@@ -203,6 +203,11 @@ export function CreatePlan({
       setLocalError("Enter a USD budget with at most two decimals.");
       return;
     }
+    const missingSlot = slots.findIndex(slot => !slot.localStart || !slot.localEnd);
+    if (missingSlot !== -1) {
+      setLocalError(`Enter a start and end date and time for option ${missingSlot + 1}.`);
+      return;
+    }
     try {
       const fields = {
         title,

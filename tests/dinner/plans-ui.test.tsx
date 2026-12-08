@@ -241,3 +241,12 @@ test("unanimously confirmed plans render a short conversational summary with an 
     null,
   );
 });
+
+
+test("incomplete plan times identify the option without sending a draft", async () => {
+  render(<Harness />);
+  fireEvent.change(screen.getByLabelText("Estimated maximum per person · USD"), { target: { value: "25" } });
+  fireEvent.submit(screen.getByRole("button", { name: "Save plan draft" }).closest("form")!);
+  assert.ok(await screen.findByText("Enter a start and end date and time for option 1."));
+  assert.equal((await plans.list(alice, room.id)).length, 0);
+});

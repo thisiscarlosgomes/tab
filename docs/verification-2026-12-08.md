@@ -33,3 +33,9 @@ Responsive verification was attempted, but the browser viewport remained 1280 pi
 Final local gates: 290/290 automated tests, app typecheck and lint, fixture typecheck, production build, and production skill-asset trace all passed. The build used the existing local environment file without exposing its contents. Typecheck was rerun after the build to avoid concurrent regeneration of Next.js type files.
 
 Follow-up validation: 291 automated tests passed. The final naming copy passed its focused regression; lint and production build passed. Live disposable browser check prepared Coffee check ($10 / five members), saved it, verified the compact link, canceled it through chat, and followed the link to the canceled bill with zero obligations. No browser console errors were captured. The first build failed from local disk exhaustion; clearing generated build caches allowed the clean rebuild to pass.
+
+## Mobile plan editing follow-up
+
+At 390px in the disposable browser, completed an incomplete agent proposal, saved a draft, changed its title and budget, reloaded, and returned to room chat. Saved values persisted, no horizontal overflow appeared, and no console errors were captured. Native date controls required the browser's native value-entry API; generic fill left them blank. The blank submission exposed unhelpful server validation text. The draft form now identifies the incomplete time option before sending it; a UI regression verifies no draft is created.
+
+Fresh production read-only server samples (not end-to-end device timings or percentiles): room listing 692 ms; pending bills 777 ms; generated one-sentence explanation 2,595 ms, with first delta 1,906 ms. Replies were checked in the UI. Model generation with tools accounted for 2,077 ms of the explanation; app capability time within that phase was 260 ms. Physical phone keyboard and picker behavior remain outside these desktop viewport checks.
