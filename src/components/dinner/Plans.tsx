@@ -917,7 +917,7 @@ export function PlanCard({
         </p>
         <h3>{plan.title}</h3>
         <p>
-          {plan.location} · up to {usd(plan.budgetCents)} per person, estimated
+          {plan.terms?.location ?? plan.location} · up to {usd(plan.terms?.budgetCents ?? plan.budgetCents)} per person, estimated
         </p>
         <p className="dinner-note">
           Invited: {plan.participantIds.map(name).join(", ")}

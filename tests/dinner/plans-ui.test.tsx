@@ -250,3 +250,21 @@ test("incomplete plan times identify the option without sending a draft", async 
   assert.ok(await screen.findByText("Enter a start and end date and time for option 1."));
   assert.equal((await plans.list(alice, room.id)).length, 0);
 });
+
+
+test("plan header follows proposed terms instead of the original budget and venue", async () => {
+  let plan = await plans.create(alice, room.id, {
+    clientId: randomUUID(), title: "Revised dinner", participantIds: [alice.id, bob.id],
+    timeZone: "UTC", location: "Old cafe", budgetCents: 2000, deadline: null,
+    slots: [{ localStart: "2035-01-04T19:30", localEnd: "2035-01-04T21:00" }],
+  });
+  plan = await plans.command(alice, room.id, plan.id, { action: "publish", clientId: randomUUID(), expectedRevision: plan.revision });
+  plan = await plans.command(alice, room.id, plan.id, {
+    action: "propose", clientId: randomUUID(), expectedRevision: plan.revision,
+    terms: { localStart: "2035-01-04T19:30", localEnd: "2035-01-04T21:00", timeZone: "UTC", location: "New cafe", budgetCents: 2200 },
+  });
+  render(<Harness initial={plan} />);
+  assert.equal(screen.queryByText(/Old cafe/), null);
+  assert.equal(screen.queryByText(/\$20\.00/), null);
+  assert.match(screen.getByRole("heading", { name: "Revised dinner" }).parentElement!.textContent!, /New cafe.*\$22\.00/);
+});
