@@ -50,3 +50,19 @@ Exact private room-list requests now use the existing authorized summary query i
 A preceding production room lookup through generation took 3,456 ms within the reply service: first delta 2,600 ms, generation with tools 2,926 ms, capability wall time 352 ms. This is one observation, not a percentile or controlled before/after comparison.
 
 At a verified 390px viewport, an old private plan suggestion below the composer squeezed the conversation. Plan suggestions now join the chronological scrolling thread, retaining full-list revision labels. Local mobile chat, navigation and Wallet checks showed no horizontal overflow or console errors. Keyboard behavior on physical devices remains untested.
+
+## December 10 authenticated browser baseline
+
+Production, existing signed-in account with two rooms, desktop in-app browser. Three warm samples per page, sequentially, no network or CPU throttling. Timed from issuing reload until a saved-data marker was visible; these wall-clock samples include browser-control overhead and are not Web Vitals or population percentiles. Browser resource timing is unavailable through the restricted evaluation surface, so no request-phase attribution is claimed.
+
+| Page | Reload samples (ms) | Median (ms) | In-app navigation samples (ms) |
+| --- | --- | --- | --- |
+| Today | 2764, 2516, 2320 | 2516 | 1365, 1249, 1242 |
+| Wallet | 2213, 2124, 2239 | 2213 | 1253, 1234, 1284 |
+| Activity | 2187, 2230, 2242 | 2230 | 1182, 1156, 1244 |
+| Rooms | 2403, 2113, 2139 | 2139 | Not sampled |
+| Ask Tab saved history | 2132, 2671, 2459 | 2459 | Not sampled |
+
+Readiness markers: Your rooms heading for Today/Rooms; Outside reports heading for Wallet; a saved expense activity link for Activity; a saved reply for Ask Tab. No messages or mutations were submitted. No console errors were captured. This measures history loading, not generated agent response latency.
+
+The common reload penalty is consistent with shared startup work. Code inspection confirms DinnerShell waits for Privy, then /me, before mounting page data effects. In-app navigation retains the shell and avoids this startup sequence. This is a candidate for a route-aware authenticated bootstrap, not proof that auth alone accounts for the difference. Before changing it, measure server auth/identity/service phases and preserve account-switch isolation, failed-auth behavior, and fresh membership checks. No runtime change or 10× speedup is claimed for this baseline.
