@@ -104,6 +104,16 @@ export function walletProjection(rooms: RoomView[], userId: string) {
 }
 export class DinnerAgentService {
   private readiness?: Promise<unknown>;
+  private reminderReadiness?: Promise<unknown>;
+  private get remindersReady() {
+    return (this.reminderReadiness ??= this.db
+      .collection<Reminder>("dinner-reminders")
+      .createIndex({ userId: 1, clientId: 1 }, { unique: true })
+      .catch((error) => {
+        this.reminderReadiness = undefined;
+        throw error;
+      }));
+  }
   constructor(
     private db: Db,
     private dinner: DinnerService,
@@ -146,9 +156,7 @@ export class DinnerAgentService {
           { key: { runKey: 1 }, unique: true },
           { key: { userId: 1, createdAt: -1 } },
         ]),
-      this.db
-        .collection<Reminder>("dinner-reminders")
-        .createIndex({ userId: 1, clientId: 1 }, { unique: true }),
+      this.remindersReady,
     ]).catch((error) => {
       this.readiness = undefined;
       throw error;
@@ -370,7 +378,7 @@ export class DinnerAgentService {
     return next;
   }
   async reminders(actor: Actor) {
-    await this.ready;
+    await this.remindersReady;
     return this.db
       .collection<Reminder>("dinner-reminders")
       .find({ userId: actor.id, dismissed: false }, { projection: { _id: 0 } })
@@ -379,7 +387,7 @@ export class DinnerAgentService {
       .toArray();
   }
   async remind(actor: Actor, raw: unknown): Promise<Reminder> {
-    await this.ready;
+    await this.remindersReady;
     const input = reminderInput.parse(raw);
     await this.dinner.memberRoom(input.roomId, actor);
     const collection = this.db.collection<Reminder>("dinner-reminders");
@@ -421,7 +429,7 @@ export class DinnerAgentService {
     return reminder;
   }
   async dismiss(actor: Actor, id: string) {
-    await this.ready;
+    await this.remindersReady;
     const result = await this.db
       .collection<Reminder>("dinner-reminders")
       .findOneAndUpdate(
